@@ -1,0 +1,1454 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Wire the Mountain · Engineering Challenge</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --navy:#0f2742; --navy2:#1c3a5c; --orange:#d2551c; --snow:#f4f7fa; --ink:#14212f; --muted:#5d6b7a;
+  --line:#dbe3ec; --ok:#1f8a4c; --warn:#b7791f; --bad:#c23b2a; --opt:#1f6fd1;
+  --font:'Inter',system-ui,-apple-system,Segoe UI,sans-serif; --display:'Space Grotesk','Inter',sans-serif;
+  --hdr:52px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--snow);color:var(--ink);font-family:var(--font);-webkit-tap-highlight-color:transparent}
+button{font:inherit;cursor:pointer}
+.hidden{display:none!important}
+header.top{background:var(--navy);color:#fff;padding:8px 14px;display:flex;align-items:center;gap:10px;height:var(--hdr);position:sticky;top:0;z-index:10}
+header.top h1{font-family:var(--display);font-size:18px;margin:0;letter-spacing:-.01em;white-space:nowrap}
+header.top .sub{font-size:11px;opacity:.75;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:42vw}
+header.top .spacer{flex:1}
+.timer{font-family:var(--display);font-size:20px;font-weight:700;background:rgba(255,255,255,.1);padding:2px 10px;border-radius:8px;min-width:70px;text-align:center}
+.timer.low{background:var(--orange)}
+.iconbtn{background:rgba(255,255,255,.12);border:0;color:#fff;border-radius:8px;padding:6px 10px;font-size:13px;white-space:nowrap}
+
+.wrap{max-width:1180px;margin:0 auto;padding:12px}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px}
+h3{font-family:var(--display);font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--orange);margin:0 0 8px}
+.note{font-size:12px;color:var(--muted);line-height:1.45}
+.btn{border:1px solid var(--line);background:#fff;border-radius:10px;padding:10px 12px;font-weight:600;color:var(--ink)}
+.btn.primary{background:var(--orange);border-color:var(--orange);color:#fff}
+.btn.navy{background:var(--navy);border-color:var(--navy);color:#fff}
+.btn.erasing{background:var(--bad);border-color:var(--bad);color:#fff}
+.btn.on{background:var(--navy);border-color:var(--navy);color:#fff}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+input[type=text],input[type=number],select{font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:10px;width:100%;background:#fff;color:var(--ink);-webkit-text-fill-color:var(--ink);caret-color:var(--ink)}
+input::placeholder{color:#8a97a6;-webkit-text-fill-color:#8a97a6;opacity:1}
+html{color-scheme:light}
+label.lbl{font-size:12px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;display:block;margin:14px 0 6px}
+
+/* ---------- game layout ---------- */
+.game{display:grid;grid-template-columns:minmax(0,560px) minmax(280px,340px);gap:14px;justify-content:center;align-items:start}
+.mapScroll{height:calc(100vh - var(--hdr) - 24px);overflow:auto;border-radius:12px;border:1px solid var(--line);background:#fff;position:relative;overscroll-behavior:contain}
+svg.map{width:100%;height:auto;display:block;touch-action:none;user-select:none;-webkit-user-select:none}
+.side{display:flex;flex-direction:column;gap:12px;position:sticky;top:calc(var(--hdr) + 12px);max-height:calc(100vh - var(--hdr) - 24px);overflow:auto}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.stat .k{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:600}
+.stat .v{font-family:var(--display);font-size:26px;font-weight:700;line-height:1.1}
+.bar{height:8px;background:#e8edf2;border-radius:6px;overflow:hidden;margin-top:6px;grid-column:1/-1}
+.bar>i{display:block;height:100%;background:var(--navy2);width:0;transition:width .15s}
+.bar.over>i{background:var(--bad)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.chip{font-size:12px;padding:4px 8px;border-radius:20px;background:#eef2f6;color:var(--muted);font-weight:600;display:flex;align-items:center;gap:5px}
+.chip.on{background:#e3f4ea;color:var(--ok)}
+.chip .dot{width:8px;height:8px;border-radius:50%;background:currentColor;opacity:.6}
+.actions{display:flex;gap:8px;flex-wrap:wrap}
+.actions .btn{flex:1}
+.actions .btn.primary{flex:2}
+.inspect{font-size:13px;line-height:1.5}
+.inspect .tot{font-family:var(--display);font-size:22px;font-weight:700}
+.inspect .ln{display:flex;justify-content:space-between;gap:10px}
+.inspect .ln span:last-child{font-variant-numeric:tabular-nums;font-weight:600}
+.inspect .nob{color:var(--bad);font-weight:700}
+.heatkey{display:flex;gap:2px;margin-top:6px}
+.heatkey span{flex:1;height:10px;border-radius:2px}
+.heatlbl{display:flex;justify-content:space-between;font-size:10px;color:var(--muted);margin-top:2px}
+.legend{display:grid;grid-template-columns:24px 1fr auto;gap:5px 8px;align-items:center;font-size:12.5px}
+.legend svg{width:24px;height:24px;border-radius:4px;border:1px solid var(--line);display:block}
+.legend .c{font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap}
+.legend .sec{grid-column:1/-1;font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-top:6px}
+
+/* mobile */
+.mobilebar{display:none}
+@media (max-width:820px){
+  .wrap{padding:0}
+  .game{grid-template-columns:1fr;gap:0}
+  .mapScroll{border-radius:0;border:0;height:calc(100vh - var(--hdr) - 118px);height:calc(100dvh - var(--hdr) - 118px)}
+  .side{display:none}
+  .mobilebar{display:block;position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);padding:8px 10px calc(8px + env(safe-area-inset-bottom));z-index:6}
+  .mini{display:flex;justify-content:space-between;align-items:center;font-size:13px;font-weight:600;color:var(--muted);margin-bottom:6px}
+  .mini b{color:var(--ink);font-family:var(--display);font-size:17px}
+  .mini b.over{color:var(--bad)}
+  .mobilebar .btn{padding:9px 8px;font-size:14px}
+  .floatInfo{position:fixed;left:8px;right:8px;bottom:128px;z-index:7;box-shadow:0 6px 24px rgba(15,39,66,.18)}
+  #playBanner{position:fixed;left:8px;right:8px;top:calc(var(--hdr) + 8px);z-index:7;box-shadow:0 4px 16px rgba(15,39,66,.15)}
+}
+@media (min-width:821px){ .floatInfo{display:none!important} }
+
+.banner{border-radius:10px;padding:10px 12px;font-size:14px;margin-bottom:10px;background:#e9f0f8;color:var(--navy2);line-height:1.4}
+.banner.warn{background:#fdf3e1;color:#7a4f0e}
+.banner.ok{background:#e3f4ea;color:#185e36}
+.banner.bad{background:#fbe7e4;color:#8a2a1e}
+.banner .x{float:right;border:0;background:none;font-size:16px;line-height:1;color:inherit;opacity:.6;padding:0 0 0 8px}
+.toast{position:fixed;left:50%;top:calc(var(--hdr) + 14px);transform:translateX(-50%);background:var(--ink);color:#fff;padding:9px 14px;border-radius:8px;font-size:13px;z-index:20;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw;text-align:center}
+.toast.show{opacity:.96}
+.toast.fun{background:var(--orange);font-weight:700;font-size:14px;animation:pop .35s ease}
+.toast.snack{background:#1f8a4c;font-weight:700;font-size:14px;animation:pop .35s ease}
+@keyframes pop{0%{transform:translateX(-50%) scale(.8)}70%{transform:translateX(-50%) scale(1.06)}100%{transform:translateX(-50%) scale(1)}}
+.credit{color:var(--ok);font-weight:700}
+.tabs{display:flex;gap:4px;background:#e3e9f0;border-radius:10px;padding:4px}
+.tab{flex:1;border:0;background:none;padding:9px 8px;border-radius:8px;font-weight:700;color:var(--muted);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tab.on{background:#fff;color:var(--navy);box-shadow:0 1px 3px rgba(15,39,66,.12)}
+code{font-size:11px;background:#f1f4f8;padding:1px 4px;border-radius:4px}
+
+.bob{animation:bob 1.3s ease-in-out infinite}
+@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
+.myst{animation:twinkle 2.2s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
+@keyframes twinkle{0%,100%{opacity:.7;transform:scale(.94)}50%{opacity:1;transform:scale(1.06)}}
+
+/* ---------- tutorial ---------- */
+.tut{max-width:720px;margin:0 auto;padding:18px 14px 40px}
+.hero{background:var(--navy);color:#fff;border-radius:16px;padding:22px 20px 0;overflow:hidden;position:relative}
+.hero .kicker{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:#f0a37f;font-weight:700}
+.hero h2{font-family:var(--display);font-size:38px;line-height:1.02;margin:6px 0 8px;letter-spacing:-.02em}
+.hero p{margin:0 0 14px;opacity:.85;font-size:15px;line-height:1.5;max-width:520px}
+.hero svg{display:block;width:100%;height:auto}
+.steps{display:flex;gap:6px;margin:16px 0 10px}
+.steps i{flex:1;height:4px;border-radius:4px;background:#d6dee8}
+.steps i.on{background:var(--orange)}
+.step{background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px}
+.step h2{font-family:var(--display);font-size:24px;margin:0 0 4px;letter-spacing:-.01em}
+.step .lead{color:var(--muted);font-size:14.5px;line-height:1.5;margin:0 0 14px}
+.step ul{padding-left:18px;margin:8px 0;line-height:1.55;font-size:14.5px}
+.tgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.tcell{display:flex;gap:10px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:8px;font-size:13px;line-height:1.3}
+.tcell svg{width:40px;height:40px;flex:0 0 40px;border-radius:6px;border:1px solid var(--line)}
+.tcell b{display:block;font-size:13.5px}
+.tcell .m{font-variant-numeric:tabular-nums;color:var(--orange);font-weight:700}
+.rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.rule{border:1px solid var(--line);border-radius:10px;padding:10px;text-align:center;font-size:13px;line-height:1.35}
+.rule svg{width:100%;max-width:84px;height:auto;display:block;margin:0 auto 6px}
+.rule b{display:block;font-size:14px}
+.rule.ok b{color:var(--ok)} .rule.no b{color:var(--bad)}
+.tnav{display:flex;gap:10px;margin-top:14px}
+.tnav .btn{flex:1;padding:12px}
+.diffs{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:6px 0 12px}
+.diff{border:1px solid var(--line);border-radius:10px;padding:10px 6px;text-align:center}
+.diff svg{width:26px;height:26px;display:block;margin:0 auto 4px}
+.diff b{display:block;font-size:13px}
+.diff .m{font-family:var(--display);font-size:20px;font-weight:700}
+.example{background:#f6f8fb;border-radius:10px;padding:10px 12px;font-size:13.5px;line-height:1.5;margin-top:12px}
+
+/* modal */
+.modal{position:fixed;inset:0;background:rgba(15,39,66,.55);display:flex;align-items:center;justify-content:center;z-index:30;padding:16px}
+.modal .card{max-width:440px;width:100%;padding:18px;max-height:90vh;overflow:auto}
+.modal h2{font-family:var(--display);margin:0 0 8px}
+.big{font-family:var(--display);font-size:40px;font-weight:700;line-height:1}
+
+/* host */
+.hostgrid{display:grid;grid-template-columns:minmax(0,560px) minmax(320px,420px);gap:14px;justify-content:center;align-items:start}
+@media (max-width:900px){.hostgrid{grid-template-columns:1fr}}
+table.lb{width:100%;border-collapse:collapse;font-size:14px}
+table.lb th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);padding:6px;border-bottom:1px solid var(--line)}
+table.lb td{padding:8px 6px;border-bottom:1px solid #eef2f6;font-variant-numeric:tabular-nums}
+table.lb tr{cursor:pointer}
+table.lb tr.sel td{background:#fff4ee}
+.rank{font-family:var(--display);font-weight:700;font-size:18px;width:34px}
+.tag{font-size:11px;font-weight:700;padding:2px 6px;border-radius:5px;white-space:nowrap}
+.tag.ok{background:#e3f4ea;color:var(--ok)}.tag.warn{background:#fdf3e1;color:var(--warn)}.tag.bad{background:#fbe7e4;color:var(--bad)}
+.swatch{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:middle}
+.hostbig{font-family:var(--display);font-size:56px;font-weight:700;line-height:1}
+.teamlist{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+
+.mapWrap{position:relative}
+#map{margin-bottom:44px}
+.uphill{position:absolute;left:8px;bottom:8px;background:rgba(15,39,66,.9);color:#fff;font-size:12px;font-weight:700;padding:6px 11px;border-radius:20px;pointer-events:none;z-index:3;box-shadow:0 2px 8px rgba(15,39,66,.25)}
+.uphill .arr{color:#ffb38a;font-size:14px}
+.uphill .sep{opacity:.5;margin:0 2px}
+.modeTag{font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;padding:4px 8px;border-radius:6px;background:#2e9d4f;color:#fff;white-space:nowrap}
+.modeTag.comp{background:var(--bad)}
+.btn.final{background:var(--bad);border-color:var(--bad);color:#fff}
+.danger{border:2px solid var(--bad);background:#fff5f3;color:#7a2318;border-radius:12px;padding:12px;font-size:14px;line-height:1.45}
+.danger b{color:var(--bad)}
+.confirm{display:flex;gap:10px;align-items:flex-start;font-size:14px;font-weight:600;margin-top:12px;padding:12px;border:2px solid var(--line);border-radius:10px;cursor:pointer;line-height:1.35}
+.confirm input{width:22px;height:22px;flex:0 0 22px;margin:0;accent-color:var(--bad)}
+.confirm.go input{accent-color:var(--orange)}
+.sumgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}
+.sumgrid div{background:#f6f8fb;border-radius:10px;padding:8px 10px}
+.sumgrid .k{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:600}
+.sumgrid .v{font-family:var(--display);font-size:20px;font-weight:700}
+.compare{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pic{border:2px solid var(--line);border-radius:12px;padding:10px;text-align:center;font-size:13px;line-height:1.35}
+.pic svg{width:100%;max-width:130px;height:auto;display:block;margin:0 auto 6px}
+.pic b{display:block;font-size:14px;margin-bottom:2px}
+.pic.ok{border-color:#bfe3cc}.pic.ok b{color:var(--ok)}
+.pic.no{border-color:#f2c9c2}.pic.no b{color:var(--bad)}
+.fsec{border-top:1px solid #eef2f6;margin-top:10px;padding-top:10px}
+.intro li{margin-bottom:6px}
+@media (max-width:820px){ .uphill{font-size:11px;padding:5px 9px} body.ingame header.top h1{display:none} body.ingame header.top .sub{font-size:14px;font-weight:700;opacity:1;max-width:none} }
+</style>
+</head>
+<body>
+<header class="top">
+  <div style="min-width:0">
+    <h1>Wire the Mountain</h1>
+    <div class="sub" id="subtitle">Engineering Challenge</div>
+  </div>
+  <div class="spacer"></div>
+  <div class="modeTag hidden" id="modeTag">Practice</div>
+  <div class="timer hidden" id="timer">30:00</div>
+  <button class="iconbtn hidden" id="tutBtn" type="button">Rules</button>
+</header>
+
+<!-- ================= TUTORIAL ================= -->
+<section id="tutView" class="tut hidden">
+  <div class="hero">
+    <div class="kicker">Powder Peak Resort · Engineering Challenge</div>
+    <h2>Wire the Mountain: Pro.</h2>
+    <p>Eight sites. One attempt. Thirty minutes. Warm up on the Bunny Hill first, then take your shot at the full mountain.</p>
+    <svg viewBox="0 0 600 120" aria-hidden="true"><path d="M0 120 L120 52 L170 78 L270 10 L350 66 L410 40 L520 96 L600 70 L600 120Z" fill="#1c3a5c"/><path d="M270 10 L300 32 L285 30 L270 40 L255 28 L240 32Z" fill="#fff" opacity=".9"/><path d="M410 40 L430 54 L418 52 L410 58 L400 50 L392 52Z" fill="#fff" opacity=".85"/><path d="M300 120 V70 M300 96 H360 V62 M300 70 V40 H272 V14 M300 52 H410 V42" stroke="#d2551c" stroke-width="3.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="300" cy="116" r="7" fill="#d2551c"/><circle cx="272" cy="14" r="6" fill="#fff"/><circle cx="360" cy="62" r="6" fill="#fff"/><circle cx="410" cy="42" r="6" fill="#fff"/></svg>
+  </div>
+  <div class="steps" id="stepDots"></div>
+  <div class="step" id="stepBody"></div>
+  <div class="tnav"><button class="btn" id="tBack" type="button">Back</button><button class="btn primary" id="tNext" type="button">Next</button></div>
+</section>
+
+<!-- ================= COMPETITION INTRO / MESSAGES ================= -->
+<section id="compIntro" class="tut hidden"><div class="step" id="compBody"></div></section>
+
+<!-- ================= PLAYER ================= -->
+<section id="playView" class="wrap hidden">
+  <div class="game">
+    <div>
+      <div id="playBanner" class="banner hidden"></div>
+      <div class="mapWrap">
+        <div class="mapScroll" id="mapScroll"><svg class="map" id="map"></svg></div>
+        <div class="uphill" aria-hidden="true"><span class="arr">↑</span> Up or <span class="arr">↔</span> sideways only <span class="sep">·</span> branch off your cable</div>
+      </div>
+    </div>
+    <div class="side">
+      <div class="card">
+        <div class="stats">
+          <div class="stat"><div class="k">Build cost</div><div class="v" id="costV">$0K</div></div>
+          <div class="stat"><div class="k">Budget</div><div class="v" id="budgetV">$0K</div></div>
+          <div class="bar" id="bar"><i></i></div>
+        </div>
+        <div class="chips" id="chips"></div>
+        <div class="note" id="squaresNote" style="margin-top:8px"></div>
+      </div>
+      <div class="actions">
+        <button class="btn" id="modeBtn" type="button">Erase</button>
+        <button class="btn" id="undoBtn" type="button">Undo</button>
+        <button class="btn" id="clearBtn" type="button">Clear</button>
+      </div>
+      <div class="card" id="pracCard">
+        <h3>Practice round</h3>
+        <div class="note" style="margin-bottom:8px">Doesn't count. Practice as often as you like.</div>
+        <button class="btn primary" id="pCheck" type="button" style="width:100%">Check my practice network</button>
+        <button class="btn navy" id="pGo" type="button" style="width:100%;margin-top:8px">I'm ready: go to the competition →</button>
+      </div>
+      <div class="card hidden" id="finalCard">
+        <h3 style="color:var(--bad)">When you're done</h3>
+        <button class="btn final" id="finalBtn" type="button" style="width:100%">Final submission…</button>
+        <div class="note" style="margin-top:6px">Locks your network for good. You'll be asked to confirm first. Until then you can redraw freely, and your work saves automatically.</div>
+      </div>
+      <div class="card"><h3>Square inspector</h3><div class="inspect" id="inspect"><span class="note">Hover over or tap any square to see what it costs and why.</span></div></div>
+      <div class="card"><h3>Map key</h3><div class="legend" id="legend"></div></div>
+    </div>
+  </div>
+  <div class="card floatInfo hidden" id="floatInfo"></div>
+  <div class="mobilebar">
+    <div class="mini" id="mini"></div>
+    <div class="actions">
+      <button class="btn" id="mModeBtn" type="button">Erase</button>
+      <button class="btn" id="mUndoBtn" type="button">Undo</button>
+      <button class="btn" id="mMoreBtn" type="button">Help</button>
+      <button class="btn primary" id="mMainBtn" type="button">Check</button>
+    </div>
+  </div>
+</section>
+
+<!-- ================= RESULTS (#board) ================= -->
+<section id="boardView" class="wrap hidden">
+  <div id="boardBanner" class="banner hidden"></div>
+  <div class="hostgrid">
+    <div class="mapScroll hidden" id="boardScroll"><svg class="map" id="boardMap"></svg></div>
+    <div class="side" style="display:flex">
+      <div id="boardMain" class="hidden" style="display:contents">
+        <div class="card">
+          <div class="row" style="justify-content:space-between;align-items:flex-end;flex-wrap:nowrap">
+            <div><div class="note">Finished</div><div class="hostbig" id="bCount">0</div></div>
+            <div><div class="note">In progress</div><div class="hostbig" id="bLive" style="font-size:40px">0</div></div>
+            <div style="text-align:right"><div class="note">Best score</div><div class="hostbig" id="bBest" style="font-size:40px">–</div></div>
+          </div>
+          <div class="note" id="bSub" style="margin-top:8px"></div>
+        </div>
+        <div class="card"><h3>Ranking</h3><div id="lb" class="note"></div></div>
+        <div class="card hidden" id="liveCard"><h3>In progress now</h3><div id="live" class="note"></div></div>
+        <div class="card">
+          <label class="row hidden" id="ansWrap" style="font-size:13px"><input type="checkbox" id="bAns"> Show the cheapest possible network</label>
+          <label class="row" style="margin-top:4px;font-size:13px"><input type="checkbox" id="bAll"> Overlay every ranked network</label>
+          <button class="btn" id="bExport" type="button" style="margin-top:10px;width:100%">Download results (CSV)</button>
+        </div>
+      </div>
+      <div class="card"><h3>Facilitator</h3><div id="fac" class="note">Connecting…</div></div>
+      <div class="note">Players use this same link without <b>#board</b> at the end.</div>
+    </div>
+  </div>
+</section>
+
+<div class="modal hidden" id="modal"><div class="card" id="modalBody"></div></div>
+<div class="toast" id="toast"></div>
+
+<script src="firebase-config.js"></script>
+<script type="module">
+/* Loads Firebase only if firebase-config.js has real values. Exposes a small API as window.FB.
+   Each player has ONE competition document: events/{EVENT_CODE}/results/{their sign-in ID}_comp.
+   The security rules decide who can read what and enforce the 30-minute window and the deadline. */
+const base = 'https://www.gstatic.com/firebasejs/10.12.2/';
+try {
+  const cfg = window.FIREBASE_CONFIG;
+  if (cfg && cfg.apiKey && !/PASTE/i.test(cfg.apiKey)) {
+    const [A, U, F] = await Promise.all([import(base+'firebase-app.js'), import(base+'firebase-auth.js'), import(base+'firebase-firestore.js')]);
+    const app = A.initializeApp(cfg), auth = U.getAuth(app), db = F.getFirestore(app);
+    const EV = String(window.EVENT_CODE || 'eng-comp-2026');
+    const col = F.collection(db, 'events', EV, 'results'), meta = k => F.doc(db, 'events', EV, 'meta', k);
+    const ready = new Promise((res, rej) => { const un = U.onAuthStateChanged(auth, u => { un(); if (u) res(u.uid); else U.signInAnonymously(auth).then(c => res(c.user.uid), rej); }); });
+    const mine = () => F.doc(col, auth.currentUser.uid + '_comp');
+    const ms = t => t && t.toMillis ? t.toMillis() : null;
+    const read = d => { const x = d.data(); return { ...x, id: d.id, startedAt: ms(x.startedAt), savedAt: ms(x.savedAt) }; };
+    const who = u => u ? { uid: u.uid, email: u.email || '', anon: u.isAnonymous } : null;
+    window.FB = {
+      ready,
+      getMine: async () => { await ready; const s = await F.getDoc(mine()); return s.exists() ? read(s) : null; },
+      start: async team => { await ready;
+        await F.setDoc(mine(), { uid: auth.currentUser.uid, team, startedAt: F.serverTimestamp(), savedAt: F.serverTimestamp(),
+          final: false, auto: false, cost: 0, credits: 0, connected: 0, squares: 0, net: [], v: 1 });
+        return window.FB.getMine(); },
+      save: async (e, final, auto) => { await ready; await F.updateDoc(mine(), { cost: e.cost, credits: e.credits, connected: e.connected, squares: e.squares, net: e.net, final: !!final, auto: !!auto, savedAt: F.serverTimestamp() }); },
+      touch: async () => { await ready; await F.updateDoc(mine(), { savedAt: F.serverTimestamp() }); },
+      getMap: async () => { await ready; const s = await F.getDoc(meta('map')); return s.exists() ? JSON.parse(s.data().json) : null; },
+      getAnswer: async () => { const s = await F.getDoc(meta('answer')); return s.exists() ? JSON.parse(s.data().json) : null; },
+      install: async (mapJson, answerJson) => { await F.setDoc(meta('answer'), { json: answerJson, updatedAt: F.serverTimestamp() }); await F.setDoc(meta('map'), { json: mapJson, updatedAt: F.serverTimestamp() }); },
+      watch: (cb, err) => F.onSnapshot(F.query(col, F.limit(2000)), s => cb(s.docs.map(read)), err),
+      watchState: (cb, err) => F.onSnapshot(meta('state'), s => cb(s.exists() ? s.data() : null), err),
+      setState: data => F.setDoc(meta('state'), { ...data, updatedAt: F.serverTimestamp() }, { merge: true }),
+      onUser: cb => U.onAuthStateChanged(auth, u => cb(who(u))),
+      adminSignIn: () => U.signInWithPopup(auth, new U.GoogleAuthProvider()),
+      signOut: () => U.signOut(auth)
+    };
+  }
+} catch (e) { console.warn('Firebase unavailable', e); window.FB = null; }
+window.FB_DONE = true; window.dispatchEvent(new Event('fb-ready'));
+</script>
+<script>
+/* =====================================================================
+   GAME DATA. Each square is about 150 ft (45 m) of trench. Row 0 is the summit.
+   SLOPE: 0 gentle (green ●), 1 moderate (blue ■), 2 steep (black ◆), 3 very steep (double black ◆◆)
+   COVER: r groomed run · c cat track · l lift line · o open/above treeline · 1 sparse trees · 2 mixed forest · 3 dense forest
+          No build: q creek · G old-growth · X cliffs · A avalanche path · T lift tower · J jump · H halfpipe · N snow-gun hydrant
+   Only the PRACTICE map is in this file. The COMPETITION map is stored in Firebase, and the security
+   rules let a player download it only after their own 30-minute attempt has started.
+   ===================================================================== */
+const SLOPES = [
+  { name:'Gentle',     rating:'Green circle',  base:4,  why:'Trenchers and plows work at full speed.' },
+  { name:'Moderate',   rating:'Blue square',   base:6.5, why:'Slower machine work and some erosion control.' },
+  { name:'Steep',      rating:'Black diamond', base:10.5, why:'Small excavators, winches, and hand digging. Heavy erosion control.' },
+  { name:'Very steep', rating:'Double black',  base:16, why:'Spider excavators, rope access, rock anchoring.' }
+];
+const COVERS = {
+  c:{ name:'Cat track (service road)', mult:0.6,  why:'Graded road with easy machine access. Cheapest ground, but it winds.' },
+  l:{ name:'Lift line (cleared)',      mult:0.8,  why:'Already cleared, but tower bases block the way.' },
+  r:{ name:'Groomed run',              mult:1.0,  why:'Cleared and stump-free.' },
+  o:{ name:'Open / above treeline',    mult:1.15, why:'No trees, but thin rocky soil.' },
+  1:{ name:'Sparse trees',             mult:1.5,  why:'Some clearing and root work.' },
+  2:{ name:'Mixed forest',             mult:2.0,  why:'Tree removal, stumps, and roots.' },
+  3:{ name:'Dense forest',             mult:2.8,  why:'Heavy clearing, root mats, and replanting conditions.' }
+};
+const NO_BUILD = {
+  q:{ name:'Creek', why:'You can\'t trench through a stream. Cross where a road bridges it.' },
+  G:{ name:'Protected old-growth', why:'Environmental protection. No construction allowed.' },
+  X:{ name:'Cliffs', why:'Sheer rock. Nobody can trench here.' },
+  A:{ name:'Avalanche path', why:'Slides would rip out the cable. Patrol won\'t allow it.' },
+  T:{ name:'Lift tower', why:'The tower footing and its buried grounding are in the way. Route around it.' },
+  J:{ name:'Terrain park jump', why:'Rebuilt every season by the park crew. Keep out.' },
+  H:{ name:'Halfpipe', why:'The walls are re-cut every season. Keep out.' },
+  N:{ name:'Snow-gun hydrant', why:'High-pressure water and air hydrant.' }
+};
+const SNOWGUN = { near:3, mid:1.5, why:'Buried high-pressure water and air lines must be located and hand-dug around.' };
+const SNACKS = {
+  pizza:{ name:'Pizza slice',  rebate:40, says:'Pizza! You just snowplowed $40K off the bill.' },
+  fries:{ name:'French fries', rebate:30, says:'French fries! Skis parallel, costs down $30K.' },
+  cocoa:{ name:'Hot cocoa',    rebate:20, says:'Hot cocoa break! Warm $20K credit.' }
+};
+/* Competition settings shown to players. The deadline is ALSO enforced by firestore.rules: change both together. */
+const COMP_INFO = { sites:8, budget:1200, minutes:30,
+  lastStart: Date.UTC(2026,11,26,5,29),   // Dec 25, 11:29 pm Central
+  deadline:  Date.UTC(2026,11,26,5,59),   // Dec 25, 11:59 pm Central
+  deadlineLabel:'Dec 25 at 11:59 pm Central', lastStartLabel:'11:29 pm Central on Dec 25' };
+const PRACTICE = {"name":"Bunny Hill","slope":["22222222222222","22222222222222","22222222222222","11111222221111","11111222221111","11111111111111","11111111111111","11111111111111","11111111111111","11111111111111","11111111111111","00011111111000","00011111111000","00001111110000","00001111110000","00000000000000","00000000000000","00000000000000","00000000000000","00000000000000","00000000000000","00000000000000"],"cover":["oooooooooooooo","oooooooSoooooo","ooo11orrooXXoo","o1112rrr22XXoo","o1N22rrl22AAoo","o2222rrT222Aoo","o3322rrl222Aoo","o3322rrl2211oo","o3332rrl2111oo","oL222rrT2211oo","o22GGrrl22rrEo","o22GGrrl2Nrrro","qqqqqqqcqqqqqq","o2222rrl22rr1o","o1112rrl21rr1o","o1111rrT1Jrr1o","o1111rrl11rr1o","oo111rrl11rroo","ooooorrlooccoo","ooooorrlooocoo","ooooooBooooooo","oooooooooooooo"],"sites":{"B":{"name":"Base Lodge","note":"Network headend"},"S":{"name":"Bunny Lift","note":"Lift terminal"},"L":{"name":"Ski School","note":"Lesson hut"},"E":{"name":"Rental Shop","note":"Point of sale"}},"treasures":[[9,9,"cocoa"]],"signs":[[16,5,0,"Bunny Run"],[11,11,1,"Side Step"]],"decor":[{"t":"snowman","r":17,"c":2},{"t":"flag","r":14,"c":12}],"budget":325,"opt":{"net":225.6,"links":[[272,286],[258,272],[244,258],[230,244],[216,230],[202,216],[203,202],[189,203],[175,189],[161,175],[147,161],[148,147],[149,148],[135,149],[150,149],[151,150],[152,151],[146,147],[132,146],[131,132],[130,131],[129,130],[128,129],[127,128],[118,132],[104,118],[90,104],[76,90],[62,76],[63,62],[49,63],[35,49],[21,35]]}};
+
+/* ===================== GRID MODEL ===================== */
+const CS = 10, REVEAL_RADIUS = 3;
+let MODE = 'practice', MAPDEF = null;
+let SLOPE, COVER, SITES, TREASURES, RUN_SIGNS, DECOR, BUDGET, H=1, W=1, N=1, SITE_IDX, ROOT, TARGETS, NT=0, GUNS, GUN_D, COST, TREAS=[], TREAS_AT=new Map(), OPT={ ready:false };
+const rowOf = i => (i/W)|0, colOf = i => i%W;
+const chAt = i => COVER[rowOf(i)][colOf(i)];
+const slopeAt = i => +SLOPE[rowOf(i)][colOf(i)];
+const isSite = i => Object.prototype.hasOwnProperty.call(SITES, chAt(i));
+const isBlocked = i => !!NO_BUILD[chAt(i)];
+const esc = s => String(s).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+const money = k => '$' + Math.round(k).toLocaleString() + 'K';
+const money1 = k => '$' + (Math.round(k*10)/10).toLocaleString(undefined,{minimumFractionDigits:k%1?1:0}) + 'K';
+/* Load a map definition and precompute everything derived from it. Values are checked so a bad file can't inject markup. */
+function initMap(M){
+  const okRows = (a, re) => Array.isArray(a) && a.length>2 && a.every(r => typeof r==='string' && r.length===a[0].length && re.test(r));
+  const siteKeys = Object.keys(M.sites||{}).filter(k => /^[A-Z]$/.test(k) && !NO_BUILD[k]);
+  if (!okRows(M.slope, /^[0-3]+$/) || !okRows(M.cover, new RegExp('^[rclo123qGXATJHN' + siteKeys.join('') + ']+$')) || M.slope.length!==M.cover.length || !siteKeys.includes('B')) throw new Error('bad map');
+  MAPDEF=M; SLOPE=M.slope; COVER=M.cover; BUDGET=+M.budget||1000;
+  SITES={}; for (const k of siteKeys) SITES[k]={ name:esc(String(M.sites[k].name||k).slice(0,30)), note:esc(String(M.sites[k].note||'').slice(0,50)) };
+  RUN_SIGNS=(M.signs||[]).map(([r,c,s,n]) => [r|0, c|0, Math.min(3,Math.max(0,s|0)), esc(String(n).slice(0,24))]);
+  DECOR=(M.decor||[]).map(d => ({ t:String(d.t), r:d.r|0, c:d.c|0 }));
+  H=SLOPE.length; W=SLOPE[0].length; N=W*H;
+  SITE_IDX={}; for (let i=0;i<N;i++) if (isSite(i)) SITE_IDX[chAt(i)]=i;
+  ROOT=SITE_IDX.B; TARGETS=Object.keys(SITES).filter(k => k!=='B' && SITE_IDX[k]!==undefined); NT=TARGETS.length;
+  GUNS=[]; for (let i=0;i<N;i++) if (chAt(i)==='N') GUNS.push(i);
+  GUN_D=new Int8Array(N).fill(99);
+  for (let i=0;i<N;i++) for (const g of GUNS){ const d=Math.max(Math.abs(rowOf(i)-rowOf(g)),Math.abs(colOf(i)-colOf(g))); if (d<GUN_D[i]) GUN_D[i]=d; }
+  COST=new Float64Array(N); for (let i=0;i<N;i++){ const p=costParts(i); COST[i] = p.total==null ? Infinity : p.total; }
+  TREASURES=(M.treasures||[]).filter(t => SNACKS[t[2]] && t[0]>=0 && t[0]<H && t[1]>=0 && t[1]<W);
+  TREAS=TREASURES.map(([r,c,k]) => ({ i:r*W+c, kind:k, rebate:SNACKS[k].rebate }));
+  TREAS_AT=new Map(TREAS.map(x => [x.i, x]));
+  OPT = M.opt ? { ready:true, cost:M.opt.net, links:M.opt.links, squares:M.opt.links.filter(([c]) => !isSite(c)).length } : { ready:false };
+  TERRAIN_SVG=null;
+}
+function costParts(i){
+  const ch=chAt(i);
+  if (SITES[ch]) return { site:true, total:0 };
+  if (NO_BUILD[ch]) return { blocked:true, total:null };
+  const s=SLOPES[slopeAt(i)], cv=COVERS[ch];
+  const parts=[[`${s.name} slope (${s.rating})`, s.base, 'base']];
+  let total = s.base*cv.mult;
+  parts.push([cv.name, cv.mult, 'mult']);
+  const gd=GUN_D[i];
+  if (gd===1){ total+=SNOWGUN.near; parts.push(['Next to a snow gun', SNOWGUN.near, 'add']); }
+  else if (gd===2){ total+=SNOWGUN.mid; parts.push(['Snowmaking lines nearby', SNOWGUN.mid, 'add']); }
+  return { total: Math.round(total*10)/10, parts };
+}
+function nbrs(i){ const r=rowOf(i), c=colOf(i), o=[]; if(r>0)o.push(i-W); if(r<H-1)o.push(i+W); if(c>0)o.push(i-1); if(c<W-1)o.push(i+1); return o; }
+const optMoney = () => OPT.ready ? money(OPT.cost) : '–';
+const vsOpt = c => OPT.ready ? '+'+Math.max(0,Math.round((c/OPT.cost-1)*100))+'%' : '…';
+
+/* ===================== ART ===================== */
+const SLOPE_TINT = ['#f4f8fb','#dfe9f4','#bfd1e5','#9cb4cf'];
+const RUN_TINT   = ['#ffffff','#f3f7fc','#e6eef7','#d7e2ee'];
+function rand(i,k){ const x=Math.sin(i*12.9898+k*78.233)*43758.5453; return x-Math.floor(x); }
+const tree = (x,y,s,col) => `<path d="M${x} ${y-s} L${x+s*0.62} ${y+s*0.55} H${x-s*0.62}Z" fill="${col}"/>`;
+function diffIcon(cls,x,y,s){
+  if (cls===0) return `<circle cx="${x}" cy="${y}" r="${s*0.55}" fill="#2e9d4f" stroke="#fff" stroke-width="${s*0.12}"/>`;
+  if (cls===1) return `<rect x="${x-s*0.5}" y="${y-s*0.5}" width="${s}" height="${s}" fill="#1f5fbf" stroke="#fff" stroke-width="${s*0.12}"/>`;
+  const dia=(cx)=>`<path d="M${cx} ${y-s*0.62} L${cx+s*0.5} ${y} L${cx} ${y+s*0.62} L${cx-s*0.5} ${y}Z" fill="#111" stroke="#fff" stroke-width="${s*0.12}"/>`;
+  return cls===2 ? dia(x) : dia(x-s*0.42)+dia(x+s*0.42);
+}
+/* one square's artwork at pixel origin (x,y); i is used to vary tree placement */
+function tileArt(s, ch, x, y, i){
+  let o='';
+  const groomed = ch==='r' || ch==='J' || ch==='H' || ch==='N' || SITES[ch];
+  let fill = groomed ? RUN_TINT[s] : SLOPE_TINT[s];
+  if (ch==='c') fill='#ecdfc6';
+  if (ch==='p') fill='#c7cbd2';
+  if (ch==='w') fill='#cfe7e1';
+  if (ch==='q') fill='#93c9ee';
+  if (ch==='G') fill='#1e4a2b';
+  if (ch==='X') fill='#525d6b';
+  if (ch==='A') fill='#f1dcd8';
+  o += `<rect x="${x}" y="${y}" width="10" height="10" fill="${fill}"/>`;
+  // slope hatching off-run, so steepness reads everywhere
+  if (!groomed && s>=2 && !'cpwqGXA'.includes(ch)) o += `<rect x="${x}" y="${y}" width="10" height="10" fill="url(#h${s})"/>`;
+  if (groomed && s>=2) o += `<rect x="${x}" y="${y}" width="10" height="10" fill="url(#h${s})" opacity=".45"/>`;
+  const nbMark = NO_BUILD[ch] && ch!=='N' ? `<g><circle cx="${x+8.2}" cy="${y+1.8}" r="1.45" fill="#c23b2a"/><path d="M${x+7.6} ${y+1.2}l1.2 1.2m0-1.2l-1.2 1.2" stroke="#fff" stroke-width=".45"/></g>` : '';
+  const rx = k => x+1.5+rand(i,k)*7, ry = k => y+2.8+rand(i,k+9)*5.2;
+  switch(ch){
+    case '1': o += `<rect x="${x}" y="${y}" width="10" height="10" fill="#7fb07f" opacity=".16"/>` + tree(rx(1),ry(1),2.6,'#79a97a'); break;
+    case '2': o += `<rect x="${x}" y="${y}" width="10" height="10" fill="#4e8a55" opacity=".28"/>` + tree(x+3,y+4.2,2.7,'#4b8152') + tree(x+7,y+7,2.7,'#4b8152'); break;
+    case '3': o += `<rect x="${x}" y="${y}" width="10" height="10" fill="#2a6236" opacity=".55"/>` + tree(x+2.6,y+3.4,2.6,'#163d22') + tree(x+7.4,y+3.4,2.6,'#163d22') + tree(x+2.6,y+7.6,2.6,'#163d22') + tree(x+7.4,y+7.6,2.6,'#163d22'); break;
+    case 'G': o += tree(x+3.4,y+4.4,3.6,'#7fb88a') + tree(x+7,y+7.6,3.2,'#6aa776') + `<path d="M${x} ${y}h10v10h-10z" fill="url(#nob)"/>`; break;
+    case 'k': for (let k=0;k<4;k++) o += `<ellipse cx="${x+1.8+rand(i,k)*6.4}" cy="${y+1.8+rand(i,k+5)*6.4}" rx="${0.9+rand(i,k+2)*0.9}" ry="${0.7+rand(i,k+3)*0.6}" fill="#7d8794"/>`; break;
+    case 'w': o += `<path d="M${x+2} ${y+8}v-3M${x+3} ${y+8}l1-3M${x+6.5} ${y+5}v-3M${x+7.5} ${y+5}l1-3M${x+4} ${y+3}l-1-2" stroke="#3f8a77" stroke-width=".7" stroke-linecap="round"/>`; break;
+    case 'p': o += `<path d="M${x} ${y+5}h10" stroke="#fff" stroke-width=".6" stroke-dasharray="1.6 1.4"/>`; break;
+    case 'q': o += `<path d="M${x} ${y+5} q2.5 -2 5 0 t5 0" stroke="#fff" stroke-width=".9" fill="none" opacity=".9"/>`; break;
+    case 'c': o += `<path d="M${x+5} ${y}v10M${x} ${y+5}h10" stroke="#a2885c" stroke-width=".7" stroke-dasharray="1.4 1.4" opacity=".55"/>`; break;
+    case 'X': o += `<path d="M${x} ${y}h10v10h-10z" fill="url(#cliff)"/>`; break;
+    case 'A': o += `<path d="M${x} ${y}h10v10h-10z" fill="url(#aval)"/>`; break;
+    case 'l': o += `<line x1="${x+5}" y1="${y}" x2="${x+5}" y2="${y+10}" stroke="#55677d" stroke-width=".7" stroke-dasharray="2 1.5"/>`; break;
+    case 'T': o += `<line x1="${x+5}" y1="${y}" x2="${x+5}" y2="${y+10}" stroke="#55677d" stroke-width=".7" stroke-dasharray="2 1.5"/><path d="M${x+3.2} ${y+8.6}L${x+4.4} ${y+2.4}h1.2L${x+6.8} ${y+8.6}Z" fill="#2d3a4a"/><rect x="${x+2.6}" y="${y+1.6}" width="4.8" height="1.2" fill="#2d3a4a"/>`; break;
+    case 'J': o += `<path d="M${x+1.5} ${y+8.2} L${x+8.5} ${y+8.2} L${x+8.5} ${y+3.6} Z" fill="#9fb7cf" stroke="#4d6987" stroke-width=".5"/>`; break;
+    case 'H': o += `<path d="M${x+1.5} ${y+2} v4 q3.5 3.5 7 0 v-4" fill="none" stroke="#4d6987" stroke-width="1.1"/>`; break;
+    case 'N': o += `<circle cx="${x+5}" cy="${y+5}" r="3.3" fill="#1f6fd1"/><path d="M${x+5} ${y+2.8}v4.4M${x+3.1} ${y+3.9}l3.8 2.2M${x+3.1} ${y+6.1}l3.8-2.2" stroke="#fff" stroke-width=".7" stroke-linecap="round"/>`; break;
+  }
+  return o + nbMark;
+}
+const DEFS = `<defs>
+ <pattern id="h2" width="3.2" height="3.2" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width=".55" height="3.2" fill="#6f8aa8" opacity=".45"/></pattern>
+ <pattern id="h3" width="2" height="2" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width=".6" height="2" fill="#4f6c8f" opacity=".6"/></pattern>
+ <pattern id="cliff" width="3" height="3" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width=".9" height="3" fill="#6f7b8a"/><rect width="3" height=".9" fill="#6f7b8a"/></pattern>
+ <pattern id="aval" width="3.4" height="3.4" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)"><rect width="1.3" height="3.4" fill="#d9958a" opacity=".7"/></pattern>
+ <pattern id="nob" width="3" height="3" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width=".5" height="3" fill="#0d2716" opacity=".5"/></pattern>
+</defs>`;
+function runEdges(){
+  const isR = i => { const ch=chAt(i); return ch==='r'||ch==='J'||ch==='H'||ch==='N'; };
+  let d='';
+  for (let i=0;i<N;i++){ if (!isR(i)) continue; const r=rowOf(i), c=colOf(i), x=c*CS, y=r*CS;
+    if (c===0 || !isR(i-1)) d+=`M${x} ${y}v10`;
+    if (c===W-1 || !isR(i+1)) d+=`M${x+10} ${y}v10`;
+    if (r===0 || !isR(i-W)) d+=`M${x} ${y}h10`;
+    if (r===H-1 || !isR(i+W)) d+=`M${x} ${y+10}h10`;
+  }
+  return `<path d="${d}" stroke="#8ea6bf" stroke-width=".5" fill="none" opacity=".8"/>`;
+}
+function gunHalo(){
+  let o='';
+  for (let i=0;i<N;i++){ const d=GUN_D[i]; if (d===1||d===2){ if (isBlocked(i)||isSite(i)) continue;
+    o += `<rect x="${colOf(i)*CS}" y="${rowOf(i)*CS}" width="10" height="10" fill="#3a8ee6" opacity="${d===1?.26:.13}"/>`; } }
+  return o;
+}
+function decorArt(){
+  let o='';
+  for (const d of DECOR){ const x=d.c*CS, y=d.r*CS;
+    if (d.t==='rail') o += `<path d="M${x+1.5} ${y+6.5}L${x+8.5} ${y+3.5}" stroke="#55677d" stroke-width="1" stroke-linecap="round"/><path d="M${x+3} ${y+6}v2M${x+7} ${y+4.2}v2" stroke="#55677d" stroke-width=".6"/>`;
+    if (d.t==='flag') o += `<path d="M${x+3} ${y+9}V${y+1.5}" stroke="#2d3a4a" stroke-width=".6"/><path d="M${x+3} ${y+1.5}l4.5 1.6-4.5 1.6z" fill="#d2551c"/>`;
+    if (d.t==='snowman') o += `<circle cx="${x+5}" cy="${y+7}" r="2.4" fill="#fff" stroke="#9fb3c8" stroke-width=".4"/><circle cx="${x+5}" cy="${y+3.6}" r="1.7" fill="#fff" stroke="#9fb3c8" stroke-width=".4"/><path d="M${x+5} ${y+3.7}l1.6 .4-1.6 .3z" fill="#e8892b"/><rect x="${x+3.8}" y="${y+1}" width="2.4" height="1.2" fill="#2d3a4a"/>`;
+    if (d.t==='moose') o += `<path d="M${x+2} ${y+5.5}h5l1.2-1.5h1.3v1.4l-1 .8v3.3h-.8v-2.6h-4.5v2.6h-.8v-2.6l-1-.6z" fill="#6b4a33"/><path d="M${x+7.6} ${y+3.8}l-.8-2.2m.8 2.2l1.8-2" stroke="#8a6a4c" stroke-width=".6"/>`;
+    if (d.t==='fire') o += `<path d="M${x+3} ${y+8}h4" stroke="#6b4a33" stroke-width="1" stroke-linecap="round"/><path d="M${x+5} ${y+2.5}q2 2.2 .9 4.6h-1.8q-1.1-2.4 .9-4.6z" fill="#e8892b"/>`;
+  }
+  return o;
+}
+function signsArt(){
+  let o='';
+  for (const [r,c,cls,name] of RUN_SIGNS){
+    const x=c*CS+5, y=r*CS+5, tw=name.length*2.75+10;
+    const left = Math.min(Math.max(x-tw/2,1), W*CS-tw-1);
+    o += `<g><rect x="${left}" y="${y-3.6}" width="${tw}" height="7.2" rx="1.6" fill="#0f2742" opacity=".9"/>${diffIcon(cls,left+4.2,y,3.6)}<text x="${left+8}" y="${y+1.75}" font-family="Inter,sans-serif" font-weight="700" font-size="4.6" fill="#fff">${name}</text></g>`;
+  }
+  return o;
+}
+const SITE_ICON = {
+  B:'M-2.6 1.6v-2.4l2.6-2 2.6 2v2.4z', S:'M-3 2.2l3-4.8 3 4.8z', E:'M-3 2.2l3-4.8 3 4.8z',
+  P:'M-.8-2.8h1.6v2h2v1.6h-2v2h-1.6v-2h-2v-1.6h2z', M:'M-2.8 2v-2.2l2.8-2.2 2.8 2.2v2.2z', W:'M0-3q2.6 2.9 2.6 4.4a2.6 2.6 0 0 1-5.2 0q0-1.5 2.6-4.4z', R:'M-3 2.2l3-4.8 3 4.8z', K:'M0-3.2l.95 2.1 2.25.2-1.7 1.5.5 2.2L0 1.6l-2 1.2.5-2.2-1.7-1.5 2.25-.2z', Y:'M-2.8 1.6l2.4-2.4a1.7 1.7 0 0 1 2.2-2.2l-1.1 1.1.4 1 1 .4 1.1-1.1a1.7 1.7 0 0 1-2.2 2.2l-2.4 2.4z', L:'M-1.8 3V-3.2M-1.8-3.2l4.2 1.5-4.2 1.5z'
+};
+function startHereArt(){
+  const x=colOf(ROOT)*CS+5, y=rowOf(ROOT)*CS+5;
+  return `<g class="bob" style="pointer-events:none"><rect x="${x-34}" y="${y-35}" width="68" height="12" rx="6" fill="#d2551c"/><text x="${x}" y="${y-26.6}" text-anchor="middle" font-family="Inter,sans-serif" font-weight="700" font-size="5.8" fill="#fff">Start here: draw up ↑</text><path d="M${x-3} ${y-23}l3 4 3-4z" fill="#d2551c"/></g>`;
+}
+function sitesArt(connected){
+  let o='';
+  for (const k of Object.keys(SITES)){ const i=SITE_IDX[k], r=rowOf(i), c=colOf(i), x=c*CS+5, y=r*CS+5, on = k==='B' || (connected && connected.has(i));
+    o += `<circle cx="${x}" cy="${y}" r="6.6" fill="${k==='B'?'#d2551c':'#0f2742'}" stroke="${on?'#2fbf6a':'#fff'}" stroke-width="${on?2.2:1.4}"/>`;
+    o += `<path transform="translate(${x} ${y})" d="${SITE_ICON[k]||'M-1.6 0a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0-3.2 0'}" fill="#fff" ${k==='L'||k==='Y'?'stroke="#fff" stroke-width=".8"':''}/>`;
+    const nm=SITES[k].name, tw=nm.length*2.9+6;
+    let lx = x - tw/2; lx=Math.min(Math.max(lx,1),W*CS-tw-1);
+    const ly = r<2 ? y+9 : y-14.5;
+    o += `<rect x="${lx}" y="${ly}" width="${tw}" height="7" rx="1.6" fill="#fff" stroke="#0f2742" stroke-width=".5"/><text x="${lx+3}" y="${ly+5}" font-family="Inter,sans-serif" font-weight="700" font-size="4.8" fill="#0f2742">${nm}</text>`;
+  }
+  return o;
+}
+const SNACK_ART = {
+  pizza:'<path d="M-3.6 -2.6 L3.6 -2.6 L0 3.9Z" fill="#f6c453" stroke="#c9792b" stroke-width=".55"/><path d="M-3.7 -2.7 L3.7 -2.7" stroke="#b5651d" stroke-width="1.5" stroke-linecap="round"/><circle cx="-1.2" cy="-.9" r=".75" fill="#c23b2a"/><circle cx="1.3" cy="-.6" r=".75" fill="#c23b2a"/><circle cx="0" cy="1.5" r=".65" fill="#c23b2a"/>',
+  fries:'<path d="M-2.3 -3.2v3M-1.1 -3.9v3.6M.1 -3.5v3.2M1.3 -4v3.8M2.4 -3.1v2.8" stroke="#f6c453" stroke-width="1" stroke-linecap="round"/><path d="M-3.1 -.8h6.2l-.8 4.6h-4.6z" fill="#d23b2a"/><path d="M-1 1 a1 1 0 0 0 2 0" stroke="#fff" stroke-width=".5" fill="none"/>',
+  cocoa:'<path d="M-2.8 -1h4.8v3.2a1.9 1.9 0 0 1-1.9 1.9h-1a1.9 1.9 0 0 1-1.9-1.9z" fill="#fff" stroke="#6b4a33" stroke-width=".6"/><path d="M2 0h.7a1.1 1.1 0 0 1 0 2.2H2" fill="none" stroke="#6b4a33" stroke-width=".6"/><rect x="-2.5" y="-.8" width="4.2" height=".9" fill="#7a4a2a"/><path d="M-1.5 -2.1q.6-.8 0-1.6M.2 -2.1q.6-.8 0-1.6" stroke="#8ea6bf" stroke-width=".5" fill="none"/>'
+};
+function mysteryArt(list){
+  let o='';
+  for (const s of list){ const x=colOf(s.i)*CS+5, y=rowOf(s.i)*CS+5;
+    o += `<g transform="translate(${x} ${y})"><g class="myst"><circle r="5.8" fill="#fff" fill-opacity=".92" stroke="#d2551c" stroke-width=".9" stroke-dasharray="1.6 1.1"/><text y="2.5" text-anchor="middle" font-family="Space Grotesk,Inter,sans-serif" font-size="7.2" font-weight="700" fill="#d2551c">?</text><path d="M4.6 -6.4l.5 1.3 1.3.5-1.3.5-.5 1.3-.5-1.3-1.3-.5 1.3-.5z" fill="#f6c453"/></g></g>`;
+  }
+  return o;
+}
+function snacksArt(list, collectedSet){
+  let o='';
+  for (const s of list){ const x=colOf(s.i)*CS+5, y=rowOf(s.i)*CS+5, got = collectedSet && collectedSet.has(s.i);
+    o += `<g transform="translate(${x} ${y})"><circle r="6.2" fill="${got?'#e3f4ea':'#fff'}" stroke="${got?'#2fbf6a':'#d2551c'}" stroke-width="${got?1.6:1}" ${got?'':'stroke-dasharray="2 1.2"'}/><g transform="scale(1.15)">${SNACK_ART[s.kind]}</g></g>`;
+    if (got) o += `<g><rect x="${x-9}" y="${y+6.6}" width="18" height="6.4" rx="1.6" fill="#1f8a4c"/><text x="${x}" y="${y+11.2}" text-anchor="middle" font-family="Inter,sans-serif" font-weight="700" font-size="4.6" fill="#fff">−$${s.rebate}K</text></g>`;
+  }
+  return o;
+}
+let TERRAIN_SVG = null;
+function buildMap(svg){
+  if (!TERRAIN_SVG){ let t=''; for (let i=0;i<N;i++) t += tileArt(slopeAt(i), chAt(i), colOf(i)*CS, rowOf(i)*CS, i);
+    let g=''; for (let c=1;c<W;c++) g+=`M${c*CS} 0V${H*CS}`; for (let r=1;r<H;r++) g+=`M0 ${r*CS}H${W*CS}`;
+    TERRAIN_SVG = t + `<path d="${g}" stroke="#fff" stroke-opacity=".35" stroke-width=".3" fill="none"/>` + runEdges(); }
+  svg.setAttribute('viewBox', `0 0 ${W*CS} ${H*CS}`);
+  svg.innerHTML = DEFS + `<g>${TERRAIN_SVG}</g><g>${gunHalo()}</g><g>${decorArt()}</g><g class="overlay"></g><g class="net"></g><g class="ghost" style="pointer-events:none"></g><g class="ink" style="pointer-events:none"></g><g class="snax"></g><g class="flash"></g><g style="pointer-events:none">${signsArt()}</g><g class="sites"></g><g class="sel"></g>`;
+  const q = s => svg.querySelector(s);
+  return { ink:q('.ink'), ghost:q('.ghost'), snax:q('.snax'), net:q('.net'), overlay:q('.overlay'), sites:q('.sites'), flash:q('.flash'), sel:q('.sel') };
+}
+function cableSVG(links, color, width, dash, opacity){
+  let d=''; for (const [c,p] of links){ d+=`M${colOf(p)*CS+5} ${rowOf(p)*CS+5}L${colOf(c)*CS+5} ${rowOf(c)*CS+5}`; }
+  return `<path d="${d}" stroke="${color}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round" fill="none" ${dash?`stroke-dasharray="${dash}"`:''} ${opacity?`opacity="${opacity}"`:''}/>`;
+}
+function swatch(s, ch, extra){ return `<svg viewBox="0 0 10 10">${DEFS}${tileArt(s,ch,0,0,7)}${extra||''}</svg>`; }
+
+/* ===================== UI HELPERS ===================== */
+const $ = id => document.getElementById(id);
+let toastT; function toast(msg, kind){ const t=$('toast'); t.textContent=msg; t.className='toast show'+(kind?' '+kind:''); clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove('show'),2200); }
+function modal(html){ $('modalBody').innerHTML = html; $('modal').classList.remove('hidden'); }
+function closeModal(){ $('modal').classList.add('hidden'); }
+$('modal').addEventListener('click', e => { if (e.target.id==='modal' || e.target.closest('[data-close]')) closeModal(); });
+function store(k,v){ try{ v===undefined ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
+function load(k){ try{ const v=localStorage.getItem(k); return v==null?null:JSON.parse(v); }catch(e){ return null; } }
+function fmtTime(ms){ ms=Math.max(0,ms); const s=Math.ceil(ms/1000); return Math.floor(s/60)+':'+String(s%60).padStart(2,'0'); }
+
+function inspectHTML(i){
+  const ch=chAt(i), s=slopeAt(i);
+  const tr=TREAS_AT.get(i), showSnack = tr && (revealed.has(i) || view==='board');
+  const mystLine = tr && !showSnack ? `<div class="ln" style="color:var(--orange);font-weight:600"><span>A snack is hidden here. Get your cable within ${REVEAL_RADIUS} squares to see what it is.</span></div>` : '';
+  const snackLine = showSnack ? `<div class="ln credit"><span>${SNACKS[tr.kind].name}: run cable through it</span><span>−${money1(tr.rebate)}</span></div>` : '';
+  if (SITES[ch]) return `<div class="tot">${SITES[ch].name}</div><div class="note">${SITES[ch].note}. Connect it by running cable into a neighboring square.</div>`;
+  if (NO_BUILD[ch]) return `<div class="tot nob">No build</div><div><b>${NO_BUILD[ch].name}.</b> ${NO_BUILD[ch].why}</div>`;
+  const p=costParts(i), sl=SLOPES[s], cv=COVERS[ch];
+  let h = `<div class="tot">${money1(p.total)} <span class="note">per square</span></div>`;
+  h += `<div class="ln"><span>${diffSym(s)} ${sl.name} slope</span><span>${money1(sl.base)}</span></div>`;
+  h += `<div class="ln"><span>× ${cv.name}</span><span>×${cv.mult}</span></div>`;
+  if (cv.add) h += `<div class="ln"><span>+ Creek bore and permits</span><span>+${money1(cv.add)}</span></div>`;
+  if (GUN_D[i]===1) h += `<div class="ln"><span>+ Next to a snow gun</span><span>+${money1(SNOWGUN.near)}</span></div>`;
+  if (GUN_D[i]===2) h += `<div class="ln"><span>+ Snowmaking lines nearby</span><span>+${money1(SNOWGUN.mid)}</span></div>`;
+  h += snackLine + mystLine + `<div class="note" style="margin-top:4px">${cv.why}${GUN_D[i]<=2?' '+SNOWGUN.why:''}</div>`;
+  return h;
+}
+const diffSym = s => `<svg viewBox="0 0 10 10" width="12" height="12" style="vertical-align:-1px">${diffIcon(s,5,5,7)}</svg>`;
+
+function legendHTML(){
+  const row = (icon, name, val) => `${icon}<span>${name}</span><span class="c">${val||''}</span>`;
+  let h = `<div class="sec">Cheapest ground</div>`;
+  h += row(swatch(0,'c'),'Cat tracks (roads)','$') + row(swatch(0,'l'),'Lift lines','$') + row(swatch(0,'r'),'Groomed runs','$');
+  h += `<div class="sec">Costs more</div>`;
+  h += row(swatch(0,'o'),'Open slope','$$') + row(swatch(0,'1'),'Light trees','$$') + row(swatch(0,'2'),'Forest','$$$') + row(swatch(0,'3'),'Dense forest','$$$$');
+  h += `<div class="sec">Steeper costs more</div>`;
+  h += `<div style="grid-column:1/-1;display:flex;gap:12px;align-items:center;font-size:12.5px">${[0,1,2,3].map(k=>`<span style="display:flex;align-items:center;gap:4px"><svg viewBox="0 0 10 10" style="width:16px;height:16px;border:0">${diffIcon(k,5,5,7)}</svg>${['×1','×1.6','×2.6','×4'][k]}</span>`).join('')}</div>`;
+  h += `<div class="sec">Extra cost</div>`;
+  h += row(`<svg viewBox="0 0 10 10"><rect width="10" height="10" fill="#f3f7fc"/><rect width="10" height="10" fill="#3a8ee6" opacity=".26"/><circle cx="5" cy="5" r="2.6" fill="#1f6fd1"/></svg>`,'Near a snow gun (blue shading)','+'+money1(SNOWGUN.near));
+  h += `<div class="sec">Off-limits (red ✕)</div>`;
+  h += `<div class="note" style="grid-column:1/-1">Cliffs, creek, avalanche paths, old-growth forest, lift towers, terrain park features, and snow-gun hydrants.</div>`;
+  h += `<div class="sec">Hidden snacks</div>`;
+  h += row(`<svg viewBox="-7 -7 14 14"><circle r="5.8" fill="#fff" stroke="#d2551c" stroke-width=".9" stroke-dasharray="1.6 1.1"/><text y="2.5" text-anchor="middle" font-family="Space Grotesk,Inter,sans-serif" font-size="7.2" font-weight="700" fill="#d2551c">?</text></svg>`,'Run cable through a ? for a discount',`<span class="credit">−$20–40K</span>`);
+  h += `<div class="note" style="grid-column:1/-1">Some snacks cost more to reach than they're worth.</div>`;
+  return h;
+}
+
+/* ===================== COMPETITION STATE ===================== */
+const COMP_MS = COMP_INFO.minutes*60000, GRACE_MS = 60000;
+let comp = null;            // { startedAt, endsAt, team, skew, final, auto, saved, late, entry }
+let results = [], boardError = null;
+const nowS = () => Date.now() + ((comp && comp.skew) || 0);
+const timeLeft = () => comp ? comp.endsAt - nowS() : 0;
+const KEY = k => 'wtmp.' + MODE + '.' + k;
+const fbWait = () => new Promise(res => { if (window.FB_DONE) res(window.FB || null); else window.addEventListener('fb-ready', () => res(window.FB || null), { once:true }); });
+function rankRoutes(list){
+  const tier = r => !r.ok ? 3 : r.connected===NT ? (r.cost<=BUDGET?0:1) : 2;
+  return [...list].sort((a,b)=> tier(a)-tier(b) || (tier(a)===2 ? b.connected-a.connected : 0) || a.cost-b.cost || a.t-b.t);
+}
+function statusTag(r){
+  if (r.ok===false) return `<span class="tag bad">Check</span>`;
+  if (r.connected!==NT) return `<span class="tag bad">${r.connected} of ${NT} sites</span>`;
+  if (r.cost>BUDGET) return `<span class="tag warn">Over budget</span>`;
+  return `<span class="tag ok">Complete</span>`;
+}
+/* Re-score every entry from its actual network, so a tampered score can't top the board. */
+function verifyEntry(r){
+  const net = Array.isArray(r.net) ? r.net : [], par = new Map(); let ok = true, gross = 0;
+  for (let k=0;k+1<net.length;k+=2){ const c=net[k], p=net[k+1]; if (!(Number.isInteger(c)&&Number.isInteger(p)&&c>=0&&c<N&&p>=0&&p<N)) { ok=false; break; } par.set(c,p); }
+  if (ok) for (const [c,p] of par){
+    if (Math.abs(rowOf(c)-rowOf(p))+Math.abs(colOf(c)-colOf(p))!==1 || rowOf(c)>rowOf(p) || isBlocked(c) || c===ROOT) { ok=false; break; }
+    if (!isSite(c)) gross += COST[c];
+    let x=c, g=0; while (x!==ROOT && g++<N){ x=par.get(x); if (x===undefined){ ok=false; break; } } if (!ok) break;
+  }
+  const credits = TREAS.filter(t=>par.has(t.i)).reduce((s,t)=>s+t.rebate,0);
+  const cost = Math.round((gross-credits)*10)/10, connected = TARGETS.filter(k=>par.has(SITE_IDX[k])).length;
+  if (Math.abs(cost-(+r.cost||0))>1 || connected!==r.connected) ok=false;
+  return { ok, cost: ok ? cost : (+r.cost||0), connected: ok ? connected : (r.connected|0), credits, squares:[...par.keys()].filter(i=>!isSite(i)).length, links:[...par] };
+}
+function entryNow(){ const net=[]; for (const [c,p] of parent) net.push(c,p); return { cost:networkCost(), credits:creditTotal(), connected:connectedSet().size, squares:cableSquares(), net }; }
+/* Autosave: the latest draft is kept on the server, so the timer can't be beaten by closing the page. */
+let saveT=0, lastSaveAt=0, saveState='';
+function queueAutosave(){
+  if (MODE!=='comp' || !comp || comp.final || !window.FB) return;
+  clearTimeout(saveT); saveT = setTimeout(autosave, Math.max(2500, 10000-(Date.now()-lastSaveAt)));
+}
+async function autosave(){
+  if (MODE!=='comp' || !comp || comp.final || timeLeft() <= -GRACE_MS || !window.FB) return;
+  clearTimeout(saveT); saveState='saving'; lastSaveAt=Date.now(); renderPlayerBanner();
+  try { await window.FB.save(entryNow(), false, false); if (!comp.final){ saveState='saved'; dirty=false; } }
+  catch(e){ console.warn(e); saveState='error'; }
+  renderPlayerBanner();
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden && dirty) autosave(); });
+
+/* ===================== SKI SLANG CALLOUTS ===================== */
+const pick = a => a[Math.floor(Math.random()*a.length)];
+const NEAR_MISS = {
+  X:['Sick line! You skirted the cliffs.','Cliff-hanger! Clean line past the rocks.'],
+  A:['Out of the slide path. Patrol gives you a thumbs up.','Avalanche path dodged. Smart line.'],
+  T:['Threaded the needle past the lift tower!','Tower dodged. Smooth carve.'],
+  G:['Tree hugger! You spared the old-growth.','Steered clear of the old-growth. Nice.'],
+  J:['Clean line through the park. No jumps harmed.','Stomped it past the terrain park!'],
+  H:['Dropped in next to the halfpipe and kept it clean!','Halfpipe dodged. Style points.'],
+  q:['Stayed dry! Clean line along the creek.','Creek dodged. No wet boots today.'],
+  pricey:['Tree well dodged! That square next door costs {c}.','Clean carve around a {c} square!','Sent it around a {c} square. Shred on!']
+};
+const SITE_SAYS = ['{s} is online. Send it!','{s} connected. Stomped it!','{s} is live. Shred on!','First chair at {s}! Connected.'];
+let lastCallout=0; const celebrated=new Set();
+function callout(msg){ const now=Date.now(); if (now-lastCallout<3500) return false; lastCallout=now; toast(msg,'fun'); return true; }
+function checkNearMiss(j){
+  const r=rowOf(j), c=colOf(j);
+  for (let dr=-1;dr<=1;dr++) for (let dc=-1;dc<=1;dc++){ if (!dr&&!dc) continue;
+    const rr=r+dr, cc=c+dc; if (rr<0||cc<0||rr>=H||cc>=W) continue; const n=rr*W+cc; if (celebrated.has(n) || inNet(n)) continue;
+    const ch=chAt(n);
+    if (NEAR_MISS[ch]){ if (callout(pick(NEAR_MISS[ch]))) { for (let k=0;k<N;k++) if (chAt(k)===ch && Math.abs(rowOf(k)-rr)<=4 && Math.abs(colOf(k)-cc)<=4) celebrated.add(k); } return; }
+    if (COST[n]!==Infinity && COST[n]>=28 && COST[j] < COST[n]/2){ if (callout(pick(NEAR_MISS.pricey).replace('{c}',money1(COST[n])))) celebrated.add(n); return; }
+  }
+}
+
+/* ===================== PLAYER: NETWORK MODEL =====================
+   The network is a tree rooted at the Base Lodge: parent.get(child) = parent square.
+   Rules: extend only from the network; each new square climbs or traverses (never runs downhill);
+   a new square can't touch other cable (no parallel trenches or loops); erasing cuts the subtree.  */
+let team = '';
+let parent = new Map();
+let bluebird=false, overBudget=false;
+let history=[], dirty=false, showOpt=false, eraseMode=false, finalizing=false;
+let P=null;
+const inNet = i => i===ROOT || parent.has(i);
+function grossCost(){ let s=0; for (const c of parent.keys()) s += COST[c]===Infinity?0:COST[c]; return s; }
+function collectedSnacks(){ return TREAS.filter(x => parent.has(x.i)); }
+function creditTotal(){ return collectedSnacks().reduce((s,x)=>s+x.rebate,0); }
+function networkCost(){ return Math.round((grossCost()-creditTotal())*10)/10; }
+let revealed = new Set();
+function updateReveals(){
+  let fresh=null;
+  for (const x of TREAS){ if (revealed.has(x.i)) continue;
+    const r=rowOf(x.i), c=colOf(x.i);
+    for (const n of [ROOT, ...parent.keys()]) if (Math.max(Math.abs(rowOf(n)-r),Math.abs(colOf(n)-c))<=REVEAL_RADIUS){ revealed.add(x.i); fresh=x; break; } }
+  if (fresh){ store(KEY('snax'),[...revealed]); if (!parent.has(fresh.i)) toast(`Something tasty spotted: ${SNACKS[fresh.kind].name.toLowerCase()} worth $${fresh.rebate}K! Run your cable through it.`,'snack'); }
+}
+function cableSquares(){ let n=0; for (const c of parent.keys()) if (!isSite(c)) n++; return n; }
+function connectedSet(){ const s=new Set(); for (const k of TARGETS) if (parent.has(SITE_IDX[k])) s.add(SITE_IDX[k]); return s; }
+function childrenMap(){ const m=new Map(); for (const [c,p] of parent){ if(!m.has(p)) m.set(p,[]); m.get(p).push(c); } return m; }
+
+function canExtend(head, j){
+  if (inNet(j)) return { ok:true, move:true };
+  if (isBlocked(j)) return { ok:false, why: NO_BUILD[chAt(j)].name + ': ' + NO_BUILD[chAt(j)].why };
+  if (rowOf(j) > rowOf(head)) return { ok:false, why:'Cable can only climb or traverse. It can\'t run back downhill.' };
+  if (!isSite(j)) for (const n of nbrs(j)) if (n!==head && inNet(n)) return { ok:false, why:'Too close to existing cable. No parallel trenches or loops: branch off instead.' };
+  return { ok:true };
+}
+function addSquare(j, p, ops){
+  parent.set(j,p); ops.push(['a',j,p]);
+  const tr=TREAS_AT.get(j); if (tr){ revealed.add(j); store(KEY('snax'),[...revealed]); toast(SNACKS[tr.kind].says,'snack'); lastCallout=Date.now(); }
+  else checkNearMiss(j);
+  // auto-connect any neighbouring site that sits level with or above this square
+  if (!isSite(j)) for (const n of nbrs(j)) if (isSite(n) && !inNet(n) && rowOf(n) <= rowOf(j)){ parent.set(n,j); ops.push(['a',n,j]); toast(pick(SITE_SAYS).replace('{s}',SITES[chAt(n)].name),'fun'); lastCallout=Date.now(); }
+}
+function cutSubtree(i, ops){
+  if (!parent.has(i)) return;
+  const kids = childrenMap(), stack=[i], order=[];
+  while (stack.length){ const v=stack.pop(); order.push(v); for (const k of (kids.get(v)||[])) stack.push(k); }
+  for (let k=order.length-1;k>=0;k--){ const v=order[k]; ops.push(['d',v,parent.get(v)]); parent.delete(v); }
+}
+
+/* ===================== PLAYER: VIEW ===================== */
+const pairs = net => { const o=[]; for (let k=0;k+1<(net||[]).length;k+=2) o.push([net[k],net[k+1]]); return o; };
+function readNet(list){ const m=new Map(); for (const x of (Array.isArray(list)?list:[])){ const [c,p]=x||[]; if (Number.isInteger(c)&&Number.isInteger(p)&&c>=0&&c<N&&p>=0&&p<N&&c!==ROOT) m.set(c,p); } return m; }
+function locked(){ return MODE==='comp' && !!(comp && (comp.final || timeLeft()<=0)); }
+function startPlayer(mine){
+  for (const id of ['tutView','compIntro']) $(id).classList.add('hidden');
+  $('playView').classList.remove('hidden'); $('tutBtn').classList.remove('hidden'); document.body.classList.add('ingame');
+  const pr = MODE==='practice';
+  const mt=$('modeTag'); mt.textContent = pr ? 'Practice' : 'Competition'; mt.classList.toggle('comp',!pr); mt.classList.remove('hidden');
+  $('subtitle').textContent = team;
+  P = buildMap($('map'));
+  parent = readNet(load(KEY('draft')));
+  if (!pr && mine){
+    const server = readNet(pairs(mine.net));
+    // the server copy wins when it's final, when time ran out while the page was closed, or on a new device
+    if (comp.final || !parent.size) parent = server;
+    if (!comp.final && timeLeft() <= -GRACE_MS){
+      parent = server; comp.final=true; comp.auto=true; comp.late=true; comp.saved=true;
+      comp.entry={ cost:mine.cost||0, connected:mine.connected||0, credits:mine.credits||0, squares:mine.squares||0 }; store('wtmp.comp', comp);
+    }
+  }
+  revealed = new Set((load(KEY('snax'))||[]).filter(i => TREAS_AT.has(i)));
+  history=[]; dirty=false; lastConn=connectedSet().size;
+  $('budgetV').textContent = money(BUDGET);
+  $('legend').innerHTML = legendHTML();
+  $('pracCard').classList.toggle('hidden', !pr);
+  $('finalCard').classList.toggle('hidden', pr);
+  const mb=$('mMainBtn'); mb.classList.toggle('final', !pr); mb.classList.toggle('primary', pr);
+  bindMap($('map'), $('mapScroll'));
+  renderPlayerBanner();
+  requestAnimationFrame(() => { const sc=$('mapScroll'); sc.scrollTop = sc.scrollHeight; });
+  if (!pr && comp.late) setTimeout(showFinalResult, 300);
+}
+let lastConn=0;
+function renderPlayer(){
+  if (!P) return;
+  const conn=connectedSet(), cost=networkCost(), lk=locked(), pr=MODE==='practice';
+  updateReveals();
+  const showO = pr && showOpt && OPT.ready;
+  P.overlay.innerHTML = showO ? cableSVG(OPT.links,'#1f6fd1',2.4,'3 2.2') : '';
+  // the ? markers always show; a snack's type appears once your cable gets within 3 squares
+  P.snax.innerHTML = mysteryArt(TREAS.filter(x => !revealed.has(x.i) && !showO)) + snacksArt(TREAS.filter(x => revealed.has(x.i) || showO), new Set(collectedSnacks().map(x=>x.i)));
+  const allIn = conn.size===NT, under = cost<=BUDGET;
+  if (!lk){
+    if (allIn && under && !bluebird){ bluebird=true; if (parent.size) setTimeout(()=>toast(pr ? 'Bluebird day! All sites online and under budget. Tap Check to compare.' : 'Bluebird day! All 8 sites online and under budget. Keep improving, or submit when you\'re happy.','fun'),700); }
+    if (!(allIn && under)) bluebird=false;
+    if (!under && !overBudget){ overBudget=true; setTimeout(()=>toast('Uh oh, the budget just fell in a tree well. Look for cheaper ground or a snack.','fun'),300); }
+    if (under) overBudget=false;
+    if (pr && conn.size>lastConn && conn.size<NT) coach('branch');
+  }
+  lastConn=conn.size;
+  P.net.innerHTML = cableSVG(parent,'#ffffff',5.2) + cableSVG(parent,'#d2551c',3.4);
+  P.sites.innerHTML = sitesArt(conn) + (parent.size===0 && !lk ? startHereArt() : '');
+  $('costV').textContent = money(cost); $('costV').style.color = cost>BUDGET ? 'var(--bad)' : '';
+  const bar=$('bar'); bar.firstElementChild.style.width = Math.min(100,cost/BUDGET*100)+'%'; bar.classList.toggle('over',cost>BUDGET);
+  $('chips').innerHTML = TARGETS.map(k => `<span class="chip ${conn.has(SITE_IDX[k])?'on':''}"><span class="dot"></span>${SITES[k].name}</span>`).join('');
+  const cr=creditTotal();
+  $('squaresNote').innerHTML = `${cableSquares()} squares of cable · ${conn.size} of ${NT} sites connected` + (cr ? ` · <span class="credit">−${money(cr)} snack credits</span>` : '');
+  $('mini').innerHTML = `<span>Cost <b class="${cost>BUDGET?'over':''}">${money(cost)}</b> / ${money(BUDGET)}${cr?` <span class="credit">(−${money(cr)})</span>`:''}</span><span><b>${conn.size}</b> of ${NT} sites</span>`;
+  for (const id of ['undoBtn','mUndoBtn']) $(id).disabled = !history.length || lk;
+  $('clearBtn').disabled = !parent.size || lk;
+  for (const id of ['modeBtn','mModeBtn']){ $(id).disabled = lk; $(id).classList.toggle('erasing',eraseMode && !lk); $(id).textContent = eraseMode && !lk ? 'Erasing' : 'Erase'; }
+  $('finalBtn').disabled = !lk && !parent.size;
+  $('finalBtn').textContent = lk ? (comp && comp.final ? 'Final network submitted ✓' : 'Time\'s up') : 'Final submission…';
+  const mb=$('mMainBtn'); mb.textContent = pr ? 'Check' : (lk ? 'Result' : 'Final…'); mb.disabled = !pr && !lk && !parent.size;
+}
+/* ---------- coaching (practice) ---------- */
+let bannerDismissed='', coachMsg=null; const coachSeen=new Set();
+const COACH = {
+  down:{ key:'down', html:'<b>Tip: you never need to backtrack.</b> Cable can\'t run downhill, so don\'t try to snake from one site to the next. Put your finger on <b>any point of your orange cable</b> (or the lodge) and draw a new branch from there.' },
+  branch:{ key:'branch', html:'<b>Site connected!</b> For the next one, start a new line from whichever point on your cable is closest. Your network is a tree with branches, not one long line.' },
+  parallel:{ key:'par', html:'<b>Branch, don\'t run alongside.</b> Two cables can\'t sit right next to each other. Start the new line <i>from</i> the existing cable instead.' }
+};
+function coach(kind){
+  const k = COACH[kind] ? kind : /downhill/.test(kind) ? 'down' : /alongside|Too close/.test(kind) ? 'parallel' : null;
+  if (!k || MODE!=='practice' || (k==='branch' && coachSeen.has(k))) return;
+  coachSeen.add(k); coachMsg=COACH[k]; bannerDismissed=''; renderPlayerBanner();
+}
+/* On phones the banner floats over the map, so push the map down to keep its top row visible. */
+function fitBanner(){ const b=$('playBanner'), mob=window.matchMedia('(max-width:820px)').matches; $('map').style.marginTop = (mob && !b.classList.contains('hidden')) ? (b.offsetHeight+16)+'px' : ''; }
+function renderPlayerBanner(){
+  if (view!=='play' || !P) return;
+  const b=$('playBanner'), pr=MODE==='practice'; let cls='', html='', key='', sticky=false;
+  if (pr){
+    if (coachMsg){ cls='warn'; key='c-'+coachMsg.key; html=coachMsg.html; }
+    else { key='pstart'; html=`<b>Practice round: it doesn't count.</b> Connect all ${NT} sites, then tap <b>Check</b>. Practice as much as you like before you start the competition.`; }
+  } else if (comp.final){
+    sticky=true; key='final';
+    if (comp.late){ cls='warn'; html=`<b>Time ran out while this page was closed.</b> Your last autosave is your entry: ${money(comp.entry.cost)} · ${comp.entry.connected} of ${NT} sites. Results are revealed after ${COMP_INFO.deadlineLabel}.`; }
+    else if (comp.saved===false){ cls='bad'; html=`<b>Your final network is locked, but it hasn't reached the server yet.</b> Check your signal, then tap Try again. <button class="btn final" id="retryBtn" type="button" style="margin-top:8px;width:100%">Try again</button>`; }
+    else if (comp.saved==null){ cls=''; html='<b>Submitting your final network…</b>'; }
+    else { cls='ok'; html=`<b>Final network submitted ✓</b> ${money(comp.entry.cost)} · ${comp.entry.connected} of ${NT} sites. Results are revealed after ${COMP_INFO.deadlineLabel}.`; }
+  } else if (locked()){
+    sticky=true; cls='warn'; key='tu'; html='<b>Time\'s up!</b> Submitting your network…';
+  } else {
+    key = saveState==='error' ? 'comp-err' : 'comp';
+    const sv = saveState==='saving' ? 'Saving…' : saveState==='error' ? '<b style="color:var(--bad)">Not saved: check your signal.</b> We\'ll keep trying.' : saveState==='saved' ? 'Saved ✓' : 'Your work saves automatically.';
+    cls = saveState==='error' ? 'bad' : '';
+    html = `<b>Competition.</b> Redraw as much as you like. Nothing is final until you tap <b>Final submission</b> or the timer reaches 0:00. <span class="note">${sv}</span>`;
+  }
+  b.className='banner '+cls; b.innerHTML = html ? (sticky ? '' : `<button class="x" type="button" aria-label="Dismiss">×</button>`) + html : '';
+  b.classList.toggle('hidden', !html || (!sticky && bannerDismissed===key));
+  const x=b.querySelector('.x'); if (x) x.onclick = () => { bannerDismissed=key; b.classList.add('hidden'); fitBanner(); };
+  fitBanner();
+  const rb=document.getElementById('retryBtn'); if (rb) rb.onclick = retrySave;
+  renderPlayer();
+}
+
+/* ===================== PLAYER: INPUT =====================
+   Drag from your network to extend it. Drag anywhere else to scroll. Tap to inspect.  */
+function cellAt(svg, x, y){
+  const pt=svg.createSVGPoint(); pt.x=x; pt.y=y; const p=pt.matrixTransform(svg.getScreenCTM().inverse());
+  const c=Math.floor(p.x/CS), r=Math.floor(p.y/CS); if (c<0||r<0||c>=W||r>=H) return -1; return r*W+c;
+}
+let stroke=null, ink=null, pan=null, rafId=0, lastPt=null;
+function flashCell(i,color){ P.flash.innerHTML=`<rect x="${colOf(i)*CS}" y="${rowOf(i)*CS}" width="10" height="10" fill="${color||'#c23b2a'}" opacity=".6"/>`; clearTimeout(flashCell.t); flashCell.t=setTimeout(()=>P.flash.innerHTML='',600); }
+function showInspect(i){
+  if (i<0) return;
+  $('inspect').innerHTML = inspectHTML(i);
+  P.sel.innerHTML = `<rect x="${colOf(i)*CS+.4}" y="${rowOf(i)*CS+.4}" width="9.2" height="9.2" fill="none" stroke="#0f2742" stroke-width=".8"/>`;
+}
+function showFloat(i){ const f=$('floatInfo'); f.innerHTML = `<button class="x btn" style="float:right;padding:2px 8px" type="button">×</button>` + inspectHTML(i); f.classList.remove('hidden'); f.querySelector('.x').onclick=()=>{ f.classList.add('hidden'); P.sel.innerHTML=''; }; }
+function svgPoint(svg, x, y){ const pt=svg.createSVGPoint(); pt.x=x; pt.y=y; return pt.matrixTransform(svg.getScreenCTM().inverse()); }
+const cellOfPt = p => { const c=Math.floor(p.x/CS), r=Math.floor(p.y/CS); return (c<0||r<0||c>=W||r>=H) ? -1 : r*W+c; };
+/* nearest square that is already part of the network, within `radius` squares of a point (fat-finger friendly) */
+function nearestNet(p, radius, cableOnly){
+  let best=-1, bd=Infinity; const r0=Math.floor(p.y/CS), c0=Math.floor(p.x/CS);
+  for (let r=r0-2;r<=r0+2;r++) for (let c=c0-2;c<=c0+2;c++){
+    if (r<0||c<0||r>=H||c>=W) continue; const i=r*W+c;
+    if (cableOnly ? !(parent.has(i) && !isSite(i)) : !inNet(i)) continue;
+    const d=Math.hypot(c*CS+5-p.x, r*CS+5-p.y); if (d<bd){ bd=d; best=i; } }
+  return bd <= radius*CS ? best : -1;
+}
+
+/* ---------- FREE DRAW → SNAP ----------
+   The finger draws a free line. We turn it into the grid route that stays closest to the line while
+   obeying the rules: climb or traverse only, no ✕ squares, no touching other cable. */
+function strokeCells(pts){
+  const out=[]; let last=-1;
+  for (let k=0;k<pts.length;k++){
+    const a=pts[k], b=pts[k+1]||a, n=Math.max(1,Math.ceil(Math.hypot(b.x-a.x,b.y-a.y)/2));
+    for (let s=0;s<n;s++){ const c=cellOfPt({x:a.x+(b.x-a.x)*s/n, y:a.y+(b.y-a.y)*s/n}); if (c>=0 && c!==last){ out.push(c); last=c; } }
+  }
+  return out;
+}
+function snapRoute(start, pts){
+  const sc=strokeCells(pts); if (sc.length<2) return { path:[], why:null };
+  // corridor: squares the line touched (distance 0) and their neighbours (distance 1)
+  const dist=new Map(), order=new Map();
+  sc.forEach((i,k)=>{ const r=rowOf(i), c=colOf(i);
+    for (let dr=-1;dr<=1;dr++) for (let dc=-1;dc<=1;dc++){ const rr=r+dr, cc=c+dc; if (rr<0||cc<0||rr>=H||cc>=W) continue;
+      const j=rr*W+cc, d=(dr||dc)?1:0; if (!dist.has(j) || dist.get(j)>d) dist.set(j,d); if (!order.has(j) || order.get(j)<k) order.set(j,k); } });
+  dist.set(start,0);
+  const g=new Map([[start,0]]), prev=new Map(), pq=[[0,start]];
+  let firstWhy=null;
+  while (pq.length){
+    pq.sort((a,b)=>a[0]-b[0]); const [cu,u]=pq.shift(); if (cu>g.get(u)) continue;
+    for (const v of nbrs(u)){
+      if (!dist.has(v)) continue;
+      let step;
+      if (inNet(v)) step=0.3;                                   // slide along existing cable
+      else {
+        if (isBlocked(v)){ firstWhy = firstWhy || NO_BUILD[chAt(v)].name+': '+NO_BUILD[chAt(v)].why; continue; }
+        if (rowOf(v) > rowOf(u)){ firstWhy = firstWhy || 'Cable can only climb or go sideways. It can\'t run back downhill.'; continue; }
+        if (!isSite(v)){ let bad=false; for (const n of nbrs(v)) if (n!==u && inNet(n) && !isSite(n)) { bad=true; break; } if (bad){ firstWhy = firstWhy || 'Too close to your other cable. Branch off instead of running alongside it.'; continue; } }
+        step = 1 + 2.5*dist.get(v);
+      }
+      const nc=cu+step; if (nc < (g.has(v)?g.get(v):Infinity)){ g.set(v,nc); prev.set(v,u); pq.push([nc,v]); }
+    }
+  }
+  // pick the reachable square furthest along the line (then closest to it, then cheapest to reach)
+  const endP=pts[pts.length-1]; let best=-1, bk=-1, bd=Infinity, bc=Infinity;
+  for (const [j,cost] of g){ if (j===start || inNet(j) || dist.get(j)!==0) continue; const k=order.get(j)||0, d=Math.hypot(colOf(j)*CS+5-endP.x,rowOf(j)*CS+5-endP.y);
+    if (k>bk || (k===bk && (d<bd-0.01 || (Math.abs(d-bd)<0.01 && cost<bc)))){ best=j; bk=k; bd=d; bc=cost; } }
+  const DOWN_MSG='Cable can only climb or go sideways. It can\'t run back downhill.';
+  if (best<0) return { path:[], why: rowOf(sc[sc.length-1]) > rowOf(start) ? DOWN_MSG : firstWhy };
+  if (bk < sc.length*0.35 && (g.size<=3 || rowOf(best)>=rowOf(start))) {
+    const down = rowOf(sc[sc.length-1]) > rowOf(start);
+    return { path:[], why: down ? 'Cable can only climb or go sideways. It can\'t run back downhill.' : firstWhy };
+  }
+  const path=[]; for (let v=best; v!==start; v=prev.get(v)) path.push(v); path.reverse();
+  const reachedEnd = order.get(best) >= sc.length-3;
+  return { path, why: reachedEnd ? null : firstWhy };
+}
+function routeCost(path){ let s=0; for (const j of path) if (!inNet(j) && COST[j]!==Infinity) s+=COST[j]; return s; }
+function drawInk(){
+  if (!ink){ P.ink.innerHTML=''; P.ghost.innerHTML=''; return; }
+  const d = ink.pts.map((p,k)=>(k?'L':'M')+p.x.toFixed(1)+' '+p.y.toFixed(1)).join('');
+  P.ink.innerHTML = `<path d="${d}" stroke="#d2551c" stroke-width="3" stroke-opacity=".45" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;
+  const { path } = snapRoute(ink.start, ink.pts); ink.preview=path;
+  let gd='', prevC=ink.start;
+  for (const j of path){ gd += `M${colOf(prevC)*CS+5} ${rowOf(prevC)*CS+5}L${colOf(j)*CS+5} ${rowOf(j)*CS+5}`; prevC=j; }
+  let label='';
+  if (path.length){ const last=path[path.length-1], c=routeCost(path);
+    label = `<g><rect x="${Math.min(colOf(last)*CS-4, W*CS-40)}" y="${rowOf(last)*CS-12}" width="34" height="8.5" rx="4" fill="#0f2742"/><text x="${Math.min(colOf(last)*CS-4, W*CS-40)+17}" y="${rowOf(last)*CS-6}" text-anchor="middle" font-family="Inter,sans-serif" font-weight="700" font-size="5.2" fill="#fff">+${money(c)}</text></g>`; }
+  P.ghost.innerHTML = `<path d="${gd}" stroke="#0f2742" stroke-width="2" stroke-dasharray="2 1.6" fill="none" stroke-linecap="round" opacity=".75"/>` + label;
+}
+function commitInk(){
+  const { path, why } = snapRoute(ink.start, ink.pts), ops=[]; let head=ink.start, fail=why;
+  for (const j of path){
+    if (inNet(j)){ head=j; continue; }
+    const res=canExtend(head,j); if (!res.ok){ fail=res.why; flashCell(j); break; }
+    addSquare(j, head, ops); head=j;
+  }
+  if (ops.length){ history.push(ops); markDirty(); }
+  if (fail && (!ops.length || why)) { toast('Hockey stop! '+fail); coach(fail); }
+  else if (!ops.length && ink.pts.length>3) toast('Draw up the mountain from your cable or the Base Lodge.');
+}
+let rq=0; const schedule = () => { if(!rq) rq=requestAnimationFrame(()=>{ rq=0; renderPlayer(); }); };
+let iq=0; const scheduleInk = () => { if(!iq) iq=requestAnimationFrame(()=>{ iq=0; drawInk(); }); };
+function addInkPoint(){
+  if (!ink || !lastPt) return; const p=svgPoint($('map'), lastPt.x, lastPt.y), q=ink.pts[ink.pts.length-1];
+  if (Math.hypot(p.x-q.x,p.y-q.y) >= 1.2){ ink.pts.push({x:p.x,y:p.y}); scheduleInk(); }
+}
+function processErase(){
+  if (!stroke || !lastPt) return;
+  const p=svgPoint($('map'), lastPt.x, lastPt.y), t=nearestNet(p, 0.8, true);
+  if (t>=0 && parent.has(t)){ cutSubtree(t, stroke.ops); schedule(); }
+}
+function autoScrollLoop(){
+  if (!stroke && !ink){ rafId=0; return; }
+  const sc=$('mapScroll'), r=sc.getBoundingClientRect(), edge=60;
+  if (lastPt){ let v=0; if (lastPt.y < r.top+edge) v = -Math.ceil((r.top+edge-lastPt.y)/5); else if (lastPt.y > r.bottom-edge) v = Math.ceil((lastPt.y-(r.bottom-edge))/5);
+    if (v){ sc.scrollTop += v; if (ink) addInkPoint(); else processErase(); } }
+  rafId=requestAnimationFrame(autoScrollLoop);
+}
+function bindMap(svg, sc){
+  svg.addEventListener('pointerdown', e => {
+    const p=svgPoint(svg,e.clientX,e.clientY), i=cellOfPt(p); if (i<0) return;
+    lastPt={x:e.clientX,y:e.clientY};
+    try{ svg.setPointerCapture(e.pointerId); }catch(_){}
+    e.preventDefault();
+    $('floatInfo').classList.add('hidden');
+    if (!locked() && eraseMode){
+      const t = nearestNet(p, 0.8, true);
+      if (t>=0){ stroke={ mode:'erase', ops:[] }; cutSubtree(t, stroke.ops); schedule(); if (!rafId) rafId=requestAnimationFrame(autoScrollLoop); return; }
+    }
+    if (!locked() && !eraseMode){
+      const s = inNet(i) ? i : nearestNet(p, 1.4, false);
+      if (s>=0){ ink={ start:s, pts:[{x:colOf(s)*CS+5, y:rowOf(s)*CS+5},{x:p.x,y:p.y}], preview:[] }; scheduleInk(); if (!rafId) rafId=requestAnimationFrame(autoScrollLoop); return; }
+    }
+    pan={ y:e.clientY, x:e.clientX, top:sc.scrollTop, moved:false, cell:i };
+  });
+  svg.addEventListener('pointermove', e => {
+    if (ink){ lastPt={x:e.clientX,y:e.clientY}; addInkPoint(); return; }
+    if (stroke){ lastPt={x:e.clientX,y:e.clientY}; processErase(); return; }
+    if (pan){ const dy=e.clientY-pan.y; if (Math.abs(dy)>6 || Math.abs(e.clientX-pan.x)>6) pan.moved=true; if (pan.moved) sc.scrollTop = pan.top - dy; return; }
+    if (e.pointerType==='mouse'){ const i=cellAt(svg,e.clientX,e.clientY); if (i>=0 && i!==svg._hover){ svg._hover=i; showInspect(i); } }
+  });
+  const end = () => {
+    if (ink){ commitInk(); ink=null; drawInk(); schedule(); }
+    if (stroke){ if (stroke.ops.length){ history.push(stroke.ops); markDirty(); } stroke=null; schedule(); }
+    if (pan){ if (!pan.moved){ const i=pan.cell; showInspect(i); if (window.matchMedia('(max-width:820px)').matches) showFloat(i);
+        if (!locked() && !eraseMode && !startHintShown){ startHintShown=true; toast('Start each line on the Base Lodge or anywhere on your orange cable.'); } }
+      pan=null; }
+  };
+  svg.addEventListener('pointerup', end); svg.addEventListener('pointercancel', end); svg.addEventListener('lostpointercapture', end);
+}
+let startHintShown=false;
+function markDirty(){ dirty=true; store(KEY('draft'),[...parent]); queueAutosave(); renderPlayerBanner(); }
+function undo(){ if (locked()) return; const ops=history.pop(); if (!ops) return; for (let k=ops.length-1;k>=0;k--){ const [t,c,p]=ops[k]; if (t==='a') parent.delete(c); else parent.set(c,p); } markDirty(); }
+function toggleErase(){ if (locked()) return; eraseMode=!eraseMode; toast(eraseMode ? 'Erase: tap or drag over cable to cut it and everything beyond it' : 'Draw: drag from your network to extend it'); renderPlayer(); }
+function clearAll(){ if (!parent.size || locked()) return; const ops=[]; for (const [c,p] of parent) ops.push(['d',c,p]); parent.clear(); history.push(ops); markDirty(); toast('Yard sale! Your whole network is off the mountain. Undo brings it back.','fun'); }
+$('modeBtn').onclick = $('mModeBtn').onclick = toggleErase;
+$('undoBtn').onclick = $('mUndoBtn').onclick = undo;
+$('clearBtn').onclick = clearAll;
+$('pCheck').onclick = () => practiceCheck();
+$('pGo').onclick = () => showCompIntro();
+$('finalBtn').onclick = () => { if (comp && comp.final) showFinalResult(); else if (!locked()) confirmFinal(); };
+$('mMainBtn').onclick = () => MODE==='practice' ? practiceCheck() : $('finalBtn').onclick();
+$('mMoreBtn').onclick = () => {
+  const pr=MODE==='practice';
+  modal(`<h2>${pr?'Practice help':'Competition help'}</h2>
+   <ul style="padding-left:18px;margin:0 0 10px;font-size:14px;line-height:1.5">
+     <li>Put your finger on the lodge or <b>anywhere on your orange cable</b> and draw. Lift to snap it to the squares. Drag anywhere else to scroll.</li>
+     <li><b>Branch off your cable</b> to reach each site. It's a tree, not one long line.</li>
+     <li>Cable goes <b>up or sideways only</b>, never back downhill, and can't run right alongside other cable.</li>
+     <li>Tap any square to see its price.</li>
+     ${pr ? '<li>Tap <b>Check</b> to compare with the cheapest possible network.</li>' : '<li>Nothing counts until you tap <b>Final…</b> or the timer reaches 0:00.</li>'}
+   </ul>
+   <div class="legend">${legendHTML()}</div>
+   <div class="row" style="margin-top:14px"><button class="btn" id="mmClear" style="flex:1" ${!parent.size||locked()?'disabled':''}>Clear network</button><button class="btn" id="mmTut" style="flex:1">Rules and tutorial</button></div>
+   ${pr ? '<button class="btn navy" id="mmComp" style="width:100%;margin-top:10px">I\'m ready: go to the competition →</button>' : ''}
+   <button class="btn primary" data-close style="width:100%;margin-top:10px">Back to the mountain</button>`);
+  $('mmClear').onclick = () => { closeModal(); clearAll(); };
+  $('mmTut').onclick = () => { closeModal(); tutStep=0; renderTut(); };
+  const mc=document.getElementById('mmComp'); if (mc) mc.onclick = () => { closeModal(); showCompIntro(); };
+};
+$('tutBtn').onclick = () => { tutStep=0; renderTut(); };
+
+/* ===================== PRACTICE CHECK ===================== */
+function practiceCheck(){
+  const conn=connectedSet(), cost=networkCost(), missing=TARGETS.filter(k=>!conn.has(SITE_IDX[k])).map(k=>SITES[k].name);
+  const head = !parent.size ? 'Nothing drawn yet' : missing.length ? 'Not connected yet' : cost<=BUDGET ? 'Nice line!' : 'Connected, but over budget';
+  modal(`<h2>${head}</h2>
+    <div class="row" style="justify-content:space-between;align-items:flex-end">
+      <div><div class="note">Your practice network</div><div class="big">${money(cost)}</div></div>
+      <div style="text-align:right">${statusTag({connected:conn.size,cost})}<div class="note" style="margin-top:4px">${conn.size} of ${NT} sites · budget ${money(BUDGET)}</div></div>
+    </div>
+    ${missing.length ? `<div class="banner bad" style="margin-top:12px">Not connected: ${missing.join(', ')}. Start a new branch from your cable to reach ${missing.length>1?'them':'it'}.</div>`
+      : `<div class="banner ok" style="margin-top:12px">Cheapest possible on this hill: <b>${optMoney()}</b>. You're ${vsOpt(cost)} above it.</div>`}
+    <label class="row" style="font-size:14px;margin-top:4px"><input type="checkbox" id="pOpt" ${showOpt?'checked':''}> Show the cheapest possible network (dashed blue)</label>
+    <div class="note" style="margin-top:8px">The competition mountain is different and much bigger: ${COMP_INFO.sites} sites and a ${money(COMP_INFO.budget)} budget.</div>
+    <div class="row" style="margin-top:14px"><button class="btn" data-close style="flex:1">Keep practicing</button><button class="btn" id="pReset" style="flex:1">Start over</button></div>
+    <button class="btn navy" id="pGo2" style="width:100%;margin-top:8px">I'm ready: go to the competition →</button>`);
+  $('pOpt').onchange = e => { showOpt=e.target.checked; renderPlayer(); };
+  $('pReset').onclick = () => { closeModal(); showOpt=false; clearAll(); };
+  $('pGo2').onclick = () => { closeModal(); showCompIntro(); };
+}
+
+/* ===================== COMPETITION: START ===================== */
+function showMsg(html){ for (const id of ['tutView','playView']) $(id).classList.add('hidden'); $('compIntro').classList.remove('hidden'); $('compBody').innerHTML=html; window.scrollTo(0,0); }
+function showCompIntro(){
+  const closed = Date.now() > COMP_INFO.lastStart;
+  showMsg(`<div class="note" style="margin-bottom:4px">The real round</div><h2>Ready for the competition?</h2>
+    ${closed ? `<div class="danger" style="margin-top:10px"><b>The competition is closed.</b> The last start time was ${COMP_INFO.lastStartLabel}. You can still practice.</div>`
+    : `<div class="danger" style="margin-top:10px"><b>One attempt per person.</b> Your 30 minutes start when you tap Start, and the clock keeps running even if you close the page or lose signal. Make sure you have 30 uninterrupted minutes.</div>
+    <ul class="intro" style="padding-left:18px;margin:14px 0 0;font-size:14.5px;line-height:1.5">
+      <li>A new, bigger mountain: <b>${COMP_INFO.sites} sites</b>, budget <b>${money(COMP_INFO.budget)}</b>. The cheapest network that connects all ${COMP_INFO.sites} wins.</li>
+      <li><b>Redraw as much as you like</b> until you tap <b>Final submission</b>. Your work saves automatically.</li>
+      <li><b>Final submission can't be undone.</b> You'll be asked to confirm before it locks.</li>
+      <li>At <b>0:00</b> your network is submitted automatically. If your page is closed then, your last autosave counts.</li>
+      <li>Play solo, and please don't share the map or your route until the results are revealed after ${COMP_INFO.deadlineLabel}.</li>
+      <li>Last start time: <b>${COMP_INFO.lastStartLabel}</b>.</li>
+    </ul>
+    <label class="lbl" for="cName">Your name (for prizes)</label>
+    <input type="text" id="cName" maxlength="40" placeholder="First and last name" autocomplete="name" value="${esc(team)}">
+    <label class="confirm go" for="cReady"><input type="checkbox" id="cReady"> I have 30 uninterrupted minutes and I'm ready to start my one attempt.</label>
+    <div id="cErr"></div>`}
+    <div class="tnav"><button class="btn" id="cBack" type="button">Back to practice</button>${closed ? '' : '<button class="btn primary" id="cStart" type="button" disabled>Start my 30 minutes</button>'}</div>`);
+  $('cBack').onclick = () => { if (P){ $('compIntro').classList.add('hidden'); $('playView').classList.remove('hidden'); renderPlayerBanner(); } else startPlayer(); };
+  if (closed) return;
+  $('cReady').onchange = e => { $('cStart').disabled = !e.target.checked; };
+  $('cStart').onclick = beginComp;
+}
+async function beginComp(){
+  const name=$('cName').value.replace(/\s+/g,' ').trim();
+  if (name.length<2){ $('cName').focus(); toast('Enter your name so we can award prizes'); return; }
+  if (!$('cReady').checked) return;
+  if (Date.now() > COMP_INFO.lastStart){ toast('The competition is closed.'); return; }
+  const btn=$('cStart'); btn.disabled=true; btn.textContent='Starting…';
+  const err = m => { btn.disabled=false; btn.textContent='Start my 30 minutes'; $('cErr').innerHTML=`<div class="banner bad" style="margin-top:10px">${m}</div>`; };
+  const FB=await fbWait(); if (!FB) return err('The game server can\'t be reached. Check your connection and try again.');
+  try {
+    await FB.ready;
+    let m=null;
+    try { m = await FB.start(name.slice(0,40)); }
+    catch(e){ m = await FB.getMine().catch(()=>null); if (!m) throw e; }   // already started on this sign-in: resume it
+    store('wtmp.team', m.team);
+    store('wtmp.comp', { startedAt:m.startedAt, endsAt:m.startedAt+COMP_MS, team:m.team, skew:m.startedAt-Date.now() });
+    location.reload();
+  } catch(e){
+    console.warn(e);
+    err(e && e.code==='permission-denied' ? 'The competition isn\'t open right now. It may be closed, or the organizer hasn\'t finished setting it up. Please let them know.' : 'Couldn\'t start: ' + esc((e && (e.code||e.message)) || 'unknown error') + '. Check your connection and try again.');
+  }
+}
+async function enterComp(){
+  MODE='comp';
+  showMsg('<h2>Loading the competition…</h2><div class="note" style="font-size:14px">Connecting to the game server.</div>');
+  const fail = why => { showMsg(`<h2>Couldn't load your competition</h2><div class="note" style="font-size:14px">${why} Your attempt is safe on the server. Check your connection, then try again.</div><button class="btn primary" id="reBtn" type="button" style="width:100%;margin-top:14px">Try again</button>`); $('reBtn').onclick=()=>location.reload(); };
+  const FB=await fbWait(); if (!FB) return fail('The game server isn\'t configured.');
+  try {
+    await FB.ready;
+    const mine=await FB.getMine();
+    if (!mine){ store('wtmp.comp'); location.reload(); return; }   // no attempt on the server for this sign-in
+    comp = { ...comp, startedAt:mine.startedAt, endsAt:mine.startedAt+COMP_MS, team:mine.team };
+    if (mine.final){ comp.final=true; comp.auto=!!mine.auto; comp.saved=true; comp.entry={ cost:mine.cost, connected:mine.connected, credits:mine.credits, squares:mine.squares }; }
+    if (comp.skew==null && !comp.final && comp.endsAt+GRACE_MS > Date.now()){ try { await FB.touch(); const m2=await FB.getMine(); comp.skew=(m2.savedAt||Date.now())-Date.now(); } catch(_){ comp.skew=0; } }
+    store('wtmp.comp', comp);
+    const M=await FB.getMap(); if (!M) return fail('The competition map isn\'t installed yet. Please let the organizer know.');
+    initMap(M); team=comp.team;
+    startPlayer(mine);
+  } catch(e){ console.warn(e); fail('Error: ' + esc((e && (e.code||e.message)) || e) + '.'); }
+}
+
+/* ===================== COMPETITION: FINAL SUBMISSION ===================== */
+function confirmFinal(){
+  const conn=connectedSet(), cost=networkCost(), missing=TARGETS.filter(k=>!conn.has(SITE_IDX[k])).map(k=>SITES[k].name);
+  modal(`<h2 style="color:var(--bad)">Final submission</h2>
+    <div class="danger"><b>There's no going back.</b> Once you submit, your network is locked. You can't redraw, resubmit, or play the competition again.</div>
+    <div class="sumgrid">
+      <div><div class="k">Your cost</div><div class="v" style="${cost>BUDGET?'color:var(--bad)':''}">${money(cost)}</div></div>
+      <div><div class="k">Budget</div><div class="v">${money(BUDGET)}</div></div>
+      <div><div class="k">Sites connected</div><div class="v" style="${missing.length?'color:var(--bad)':''}">${conn.size} of ${NT}</div></div>
+      <div><div class="k">Time left</div><div class="v">${fmtTime(timeLeft())}</div></div>
+    </div>
+    ${missing.length ? `<div class="banner bad">Not connected: <b>${missing.join(', ')}</b>. Anyone who connects all ${NT} sites will rank above you.</div>` : ''}
+    ${!missing.length && cost>BUDGET ? `<div class="banner warn">You're ${money(cost-BUDGET)} over budget. Anyone under budget will rank above you.</div>` : ''}
+    <label class="confirm" for="finChk"><input type="checkbox" id="finChk"> I understand this is my final submission and it can't be changed.</label>
+    <div class="row" style="margin-top:14px;flex-wrap:nowrap"><button class="btn primary" data-close style="flex:1">Keep drawing</button><button class="btn final" id="finGo" style="flex:1" disabled>Submit final network</button></div>`);
+  $('finChk').onchange = e => { $('finGo').disabled = !e.target.checked; };
+  $('finGo').onclick = () => { if ($('finChk').checked) finalSubmit(false); };
+}
+async function finalSubmit(auto){
+  if (MODE!=='comp' || !comp || comp.final || finalizing) return;
+  finalizing=true; clearTimeout(saveT);
+  if (ink){ ink=null; drawInk(); } stroke=null; eraseMode=false;
+  const e=entryNow(), left=timeLeft();
+  comp.final=true; comp.auto=!!auto; comp.entry=e; comp.saved=null; store('wtmp.comp', comp); store(KEY('draft'), [...parent]);
+  closeModal(); renderPlayerBanner();
+  let ok=false;
+  if (left > -GRACE_MS && window.FB){ try { await window.FB.save(e, true, !!auto); ok=true; } catch(err){ console.warn(err); } }
+  if (!ok && left <= -GRACE_MS){ comp.late=true; ok=true; const m = window.FB ? await window.FB.getMine().catch(()=>null) : null; if (m){ comp.entry={ cost:m.cost, connected:m.connected, credits:m.credits, squares:m.squares }; parent=readNet(pairs(m.net)); } }
+  comp.saved=ok; store('wtmp.comp', comp); finalizing=false;
+  renderPlayerBanner(); showFinalResult();
+}
+async function retrySave(){
+  if (!comp || !comp.entry) return;
+  try { await window.FB.save(comp.entry, true, !!comp.auto); comp.saved=true; toast('Submitted ✓'); }
+  catch(e){ console.warn(e); if (timeLeft() <= -GRACE_MS){ comp.late=true; comp.saved=true; const m=await window.FB.getMine().catch(()=>null); if (m){ comp.entry={ cost:m.cost, connected:m.connected, credits:m.credits, squares:m.squares }; parent=readNet(pairs(m.net)); } } else toast('Still can\'t reach the server. Try again in a moment.'); }
+  store('wtmp.comp', comp); renderPlayerBanner();
+}
+function showFinalResult(){
+  const e=comp.entry || entryNow(), conn=connectedSet(), missing=TARGETS.filter(k=>!conn.has(SITE_IDX[k])).map(k=>SITES[k].name);
+  const head = comp.late ? 'Time ran out' : comp.auto ? 'Time\'s up! Network submitted' : 'Final network submitted';
+  const msg = comp.late ? 'Your page was closed when the timer ended, so your last autosave is your entry.' : comp.saved ? 'Your entry is locked in.' : comp.saved===false ? 'It\'s saved on this phone but hasn\'t reached the server yet. Keep this page open and tap Try again on the banner.' : 'Sending…';
+  modal(`<h2>${head}</h2>
+    <div class="note" style="margin-bottom:12px;font-size:14px">${msg} Rankings and the cheapest possible network are revealed after ${COMP_INFO.deadlineLabel}.</div>
+    <div class="row" style="justify-content:space-between;align-items:flex-end">
+      <div><div class="note">${esc(team)}</div><div class="big">${money(e.cost)}</div></div>
+      <div style="text-align:right">${statusTag({connected:e.connected,cost:e.cost})}<div class="note" style="margin-top:4px">${e.connected} of ${NT} sites · ${e.squares} squares</div>${e.credits?`<div class="note credit">Snacks: −${money(e.credits)}</div>`:''}</div>
+    </div>
+    ${missing.length && !comp.late ? `<div class="banner bad" style="margin-top:12px">Not connected: ${missing.join(', ')}.</div>` : ''}
+    <div class="note" style="margin-top:10px">Please don't share the competition map or your route until the reveal. Thanks for playing!</div>
+    <button class="btn primary" data-close style="width:100%;margin-top:14px">Done</button>`);
+}
+
+/* ===================== TUTORIAL ===================== */
+let tutStep=0;
+function ruleArt(kind){
+  // 3x3 mini grid showing a move
+  const g = `<rect width="60" height="60" fill="#eef3f8"/><path d="M20 0v60M40 0v60M0 20h60M0 40h60" stroke="#fff" stroke-width="1.2"/>`;
+  const c = (r,c) => [c*20+10, r*20+10];
+  const seg = (a,b,col) => `<path d="M${c(...a)[0]} ${c(...a)[1]}L${c(...b)[0]} ${c(...b)[1]}" stroke="${col}" stroke-width="5" stroke-linecap="round"/>`;
+  const arrowUp='<text x="52" y="12" font-size="9" fill="#5d6b7a" font-family="Inter">↑ up</text>';
+  if (kind==='climb') return `<svg viewBox="0 0 60 60">${g}${seg([2,1],[1,1],'#d2551c')}${seg([1,1],[0,1],'#d2551c')}${seg([1,1],[1,2],'#d2551c')}</svg>`;
+  if (kind==='down') return `<svg viewBox="0 0 60 60">${g}${seg([2,0],[1,0],'#d2551c')}${seg([1,0],[1,1],'#d2551c')}${seg([1,1],[2,1],'#c23b2a')}<path d="M34 46l12 12m0-12l-12 12" stroke="#c23b2a" stroke-width="3"/></svg>`;
+  if (kind==='parallel') return `<svg viewBox="0 0 60 60">${g}${seg([2,0],[1,0],'#d2551c')}${seg([1,0],[0,0],'#d2551c')}${seg([2,0],[2,1],'#d2551c')}${seg([2,1],[1,1],'#c23b2a')}<path d="M44 4l12 12m0-12l-12 12" stroke="#c23b2a" stroke-width="3"/></svg>`;
+  if (kind==='branch') return `<svg viewBox="0 0 60 60">${g}${seg([2,1],[1,1],'#d2551c')}${seg([1,1],[0,1],'#d2551c')}${seg([1,1],[1,0],'#d2551c')}${seg([1,0],[0,0],'#d2551c')}</svg>`;
+  return '';
+}
+const tutTile = (art, title, sub) => `<div class="tcell">${art}<div><b>${title}</b>${sub}</div></div>`;
+function treeArt(ok){
+  const g = `<rect width="80" height="80" rx="4" fill="#eef3f8"/><path d="M20 0v80M40 0v80M60 0v80M0 20h80M0 40h80M0 60h80" stroke="#fff" stroke-width="1.2"/>`;
+  const site = (x,y) => `<circle cx="${x}" cy="${y}" r="5.5" fill="#0f2742" stroke="#fff" stroke-width="1.5"/>`;
+  const lodge = `<circle cx="40" cy="72" r="6" fill="#d2551c" stroke="#fff" stroke-width="1.5"/>`;
+  if (ok) return `<svg viewBox="0 0 80 80">${g}<path d="M40 70V50H64V48M40 50V12H16" stroke="#d2551c" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="40" cy="50" r="3" fill="#fff" stroke="#d2551c" stroke-width="1.5"/>${lodge}${site(10,12)}${site(70,44)}</svg>`;
+  return `<svg viewBox="0 0 80 80">${g}<path d="M40 70V12H16" stroke="#d2551c" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M16 18H32V44H64" stroke="#c23b2a" stroke-width="4" fill="none" stroke-dasharray="4 3" stroke-linecap="round" stroke-linejoin="round"/><path d="M24 26l10 10m0-10l-10 10" stroke="#c23b2a" stroke-width="3.5" stroke-linecap="round"/>${lodge}${site(10,12)}${site(70,44)}</svg>`;
+}
+const TUT = [
+  { t:'The challenge', body: () => `<p class="lead">Run fiber from the <b>Base Lodge</b> up the mountain to every site for the lowest total cost. The cheapest network that connects all ${COMP_INFO.sites} sites under budget wins.</p>
+    <div class="tgrid">
+      ${tutTile(`<svg viewBox="-8 -8 16 16"><circle r="6.6" fill="#2e9d4f"/><text y="2.6" text-anchor="middle" font-size="7.5" font-weight="700" fill="#fff" font-family="Inter">1</text></svg>`, 'Practice', 'The Bunny Hill: 3 sites. It doesn\'t count, so replay it as often as you like.')}
+      ${tutTile(`<svg viewBox="-8 -8 16 16"><circle r="6.6" fill="#c23b2a"/><text y="2.6" text-anchor="middle" font-size="7.5" font-weight="700" fill="#fff" font-family="Inter">2</text></svg>`, 'Competition', `One attempt: ${COMP_INFO.sites} sites, ${COMP_INFO.minutes} minutes, ${money(COMP_INFO.budget)} budget.`)}
+      ${tutTile(`<svg viewBox="-8 -8 16 16"><circle r="6.6" fill="#0f2742"/><path d="M-2.6 3.2V-3.6M-2.6 -3.6l5 1.6-5 1.6z" stroke="#fff" stroke-width=".9" fill="#fff"/></svg>`, 'Deadline', `${COMP_INFO.deadlineLabel}. Results are revealed after that.`)}
+    </div>
+    <div class="example"><b>How to draw:</b> put your finger on the lodge or your cable and draw a line. When you lift your finger, it snaps to the squares. Drag anywhere else to scroll.</div>` },
+  { t:'Two rules people miss', body: () => `<p class="lead">These trip up almost everyone the first time.</p>
+    <div class="compare">
+      <div class="pic ok">${treeArt(true)}<b>✓ Branch off your cable</b>It's a tree, not one long line. Start a new line from any point on your cable.</div>
+      <div class="pic no">${treeArt(false)}<b>✕ Don't snake site to site</b>One continuous line forces you back downhill, and that isn't allowed.</div>
+    </div>
+    <div class="compare" style="margin-top:10px">
+      <div class="pic ok">${ruleArt('climb')}<b>✓ Up or sideways</b>Each new square is level with or higher than the one before it.</div>
+      <div class="pic no">${ruleArt('down')}<b>✕ Never downhill</b>Once cable climbs, it can't come back down.</div>
+    </div>
+    <div class="example">Also: cable can't run right alongside other cable, so branch off it instead. A <b>↑ Up or ↔ sideways only</b> reminder stays on the map the whole time.</div>` },
+  { t:'Read the terrain', body: () => `<p class="lead">Every square costs money. Three things set the price:</p>
+    <div class="tgrid">
+      ${tutTile(swatch(0,'c'), 'Runs and roads are cheap', 'Groomed runs, cat tracks, and lift lines.')}
+      ${tutTile(swatch(0,'3'), 'Trees cost more', 'The denser the forest, the higher the price.')}
+      ${tutTile(`<svg viewBox="0 0 10 10"><rect width="10" height="10" fill="#bfd1e5"/><rect width="10" height="10" fill="url(#h2)"/>${diffIcon(2,5,5,6)}</svg>`, 'Steep costs more', 'Look for ◆ diamonds and darker shading.')}
+      ${tutTile(`<svg viewBox="0 0 10 10"><rect width="10" height="10" fill="#f3f7fc"/><rect width="10" height="10" fill="#3a8ee6" opacity=".3"/><circle cx="5" cy="5" r="2.6" fill="#1f6fd1"/></svg>`, 'Snow guns add cost', 'Avoid the blue shading around them.')}
+    </div>
+    <div class="banner bad" style="margin:12px 0 0"><b>Red ✕ squares are off-limits:</b> cliffs, the creek, old-growth forest, avalanche paths, lift towers, and park features.</div>
+    <div class="example"><b>Reading the terrain is the skill.</b> There's no cost-view overlay in this version. Tap any single square if you want its exact price.</div>` },
+  { t:'Snacks, then practice', body: () => `<p class="lead">Run your cable through a twinkling <b style="color:var(--orange)">?</b> to collect a snack that takes money off your total. The <b>?</b> markers are always on the map; get within 3 squares to see which snack it is. Some aren't worth the detour.</p>
+    <div class="diffs" style="grid-template-columns:repeat(3,1fr)">${Object.keys(SNACKS).map(k=>`<div class="diff"><svg viewBox="-7 -7 14 14" style="width:40px;height:40px"><circle r="6.4" fill="#fff" stroke="#d2551c" stroke-width=".8" stroke-dasharray="2 1.2"/>${SNACK_ART[k]}</svg><b>${SNACKS[k].name}</b><div class="m credit">−${money1(SNACKS[k].rebate)}</div></div>`).join('')}</div>
+    <div class="example"><b>Made a mistake?</b> Tap <b>Undo</b>, or tap <b>Erase</b> and then the cable you want to cut.</div>
+    ${P ? '' : `<label class="lbl" for="teamInput">Your name</label><input type="text" id="teamInput" maxlength="40" placeholder="First and last name" autocomplete="name" value="${esc(team)}">`}` }
+];
+function renderTut(){
+  for (const id of ['playView','compIntro']) $(id).classList.add('hidden');
+  $('tutView').classList.remove('hidden'); window.scrollTo(0,0);
+  document.querySelector('#tutView .hero').classList.toggle('hidden', tutStep>0);
+  $('stepDots').innerHTML = TUT.map((_,k)=>`<i class="${k<=tutStep?'on':''}"></i>`).join('');
+  $('stepBody').innerHTML = `<div class="note" style="margin-bottom:4px">Step ${tutStep+1} of ${TUT.length}</div><h2>${TUT[tutStep].t}</h2>${TUT[tutStep].body()}`;
+  $('tBack').disabled = tutStep===0;
+  const last = tutStep===TUT.length-1;
+  $('tNext').textContent = last ? (P ? 'Back to the mountain' : 'Start practice') : 'Next';
+  const ti=document.getElementById('teamInput'); if (ti) ti.onkeydown = e => { if (e.key==='Enter') $('tNext').click(); };
+}
+$('tBack').onclick = () => { if (tutStep>0){ tutStep--; renderTut(); } };
+$('tNext').onclick = () => {
+  if (tutStep < TUT.length-1){ tutStep++; renderTut(); return; }
+  if (P){ $('tutView').classList.add('hidden'); $('playView').classList.remove('hidden'); renderPlayerBanner(); return; }
+  const v=$('teamInput').value.replace(/\s+/g,' ').trim(); if (v.length<2){ $('teamInput').focus(); toast('Enter your name'); return; }
+  team=v.slice(0,40); store('wtmp.team',team); store('wtmp.tutDone',true);
+  startPlayer();
+};
+
+/* ===================== RESULTS BOARD (#board) =====================
+   Before the reveal, only the facilitator can see results (the security rules enforce this).
+   After the facilitator taps Reveal, anyone with the #board link sees the ranking and the answer. */
+let BM=null, selId=null, lastBoardTick=0, boardState=null, boardUser=null, facMsg='', ANSWER=null, unwatch=null, mapMissing=false, loadingBoard=false;
+const TEAM_COLORS=['#d2551c','#7b3fb3','#0f8a83','#c2185b','#5d7a12','#b8860b','#3949ab','#795548','#00838f','#6d4c41'];
+const isAdmin = () => !!(boardUser && !boardUser.anon);
+const revealedNow = () => !!(boardState && boardState.revealed);
+const normName = s => String(s||'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+function fmtLong(ms){ const m=Math.max(0,Math.round(ms/60000)), d=Math.floor(m/1440), h=Math.floor(m%1440/60); return d ? `${d}d ${h}h` : h ? `${h}h ${m%60}m` : `${m} min`; }
+function startBoard(){
+  $('boardView').classList.remove('hidden'); $('subtitle').textContent='Competition results';
+  $('bAns').onchange = $('bAll').onchange = renderBoard;
+  $('bExport').onclick = exportCSV;
+  renderBoard(); renderFac();
+}
+function attachBoardMap(){
+  $('boardScroll').classList.remove('hidden');
+  BM=buildMap($('boardMap')); BM.sites.innerHTML=sitesArt(null);
+  const sc=$('boardScroll'), svg=$('boardMap'); let pd=null;
+  svg.addEventListener('pointerdown', e=>{ pd={y:e.clientY,top:sc.scrollTop}; try{svg.setPointerCapture(e.pointerId);}catch(_){} });
+  svg.addEventListener('pointermove', e=>{ if(pd) sc.scrollTop = pd.top-(e.clientY-pd.y); });
+  svg.addEventListener('pointerup', ()=>pd=null); svg.addEventListener('pointercancel', ()=>pd=null);
+  requestAnimationFrame(()=>{ sc.scrollTop=sc.scrollHeight; });
+}
+async function bootBoard(){
+  startBoard();
+  const FB=await fbWait(); if (!FB){ boardError='not-configured'; renderBoard(); renderFac(); return; }
+  try { await FB.ready; } catch(e){ boardError=(e && e.code) || 'sign-in failed'; renderBoard(); return; }
+  FB.onUser(u => { const prev=boardUser; boardUser=u; if (prev && u && prev.uid!==u.uid && MAPDEF) { location.reload(); return; } renderFac(); loadBoardData(); });
+  FB.watchState(s => { boardState=s; renderFac(); loadBoardData(); }, e => console.warn(e));
+}
+async function loadBoardData(){
+  if (loadingBoard) return;
+  if (!(isAdmin() || revealedNow())){ renderBoard(); return; }
+  loadingBoard=true;
+  try {
+    if (!MAPDEF){ const M=await window.FB.getMap(); if (M){ initMap(M); attachBoardMap(); mapMissing=false; } else mapMissing=true; }
+    if (MAPDEF && !ANSWER){ try { ANSWER=await window.FB.getAnswer(); } catch(_){} }
+    if (MAPDEF && !unwatch) unwatch = window.FB.watch(list => { results=list; boardError=null; renderBoard(); }, e => { boardError=(e && e.code) || String(e); unwatch=null; renderBoard(); });
+    boardError=null;
+  } catch(e){ boardError=(e && e.code) || String(e); }
+  loadingBoard=false; renderBoard(); renderFac();
+}
+function boardEntries(){
+  const now=Date.now();
+  return results.map(r => { const v=verifyEntry(r), end=(r.startedAt||now)+COMP_MS+GRACE_MS;
+    const status = r.final ? (r.auto ? 'timer' : 'final') : (now < end ? 'live' : 'timeout');
+    return { id:r.id, team:String(r.team||'?').slice(0,40), t:r.savedAt||r.startedAt||0, startedAt:r.startedAt||0, status, ...v }; });
+}
+function statusPill(e){
+  return e.status==='timer' ? '<span class="tag warn">Timer</span>' : e.status==='timeout' ? '<span class="tag warn">Autosave</span>' : e.status==='live' ? '<span class="tag">Playing</span>' : '';
+}
+function renderBoard(){
+  if (view!=='board') return;
+  const b=$('boardBanner'), canSee=isAdmin()||revealedNow();
+  let msg='', cls='warn';
+  if (boardError==='not-configured') msg='Not connected to Firebase yet. Check that firebase-config.js has your project\'s values.';
+  else if (boardError==='permission-denied') msg = isAdmin() ? 'Firebase refused access. Check that the facilitator ID in your security rules matches the one below, and that the rules are published.' : 'Results are hidden until the reveal.';
+  else if (boardError) msg=`Can't read results (${boardError}).`;
+  else if (!canSee){ cls=''; msg=`Results are hidden until the competition closes (${COMP_INFO.deadlineLabel}). Check back for the reveal!`; }
+  else if (mapMissing) msg='The competition map hasn\'t been installed yet. Use "Install the competition" in the Facilitator panel.';
+  b.className='banner '+cls; b.textContent=msg; b.classList.toggle('hidden', !msg);
+  $('boardMain').classList.toggle('hidden', !MAPDEF);
+  if (!MAPDEF || !BM) return;
+  const all=boardEntries(), ranked=rankRoutes(all.filter(e=>e.status!=='live')), live=all.filter(e=>e.status==='live');
+  const dup=new Map(); for (const e of all){ const k=normName(e.team); dup.set(k,(dup.get(k)||0)+1); }
+  $('bCount').textContent=ranked.length; $('bLive').textContent=live.length;
+  $('bBest').textContent = ranked.length && ranked[0].ok && ranked[0].connected===NT ? money(ranked[0].cost) : '–';
+  const good=ranked.filter(r=>r.ok && r.connected===NT && r.cost<=BUDGET).length, left=COMP_INFO.deadline-Date.now();
+  $('bSub').innerHTML = `${good} of ${ranked.length} finished players connected all ${NT} sites under ${money(BUDGET)}.` +
+    (ANSWER ? ` Cheapest possible: <b>${money(ANSWER.net)}</b>.` : '') +
+    `<br>${left>0 ? `Closes in ${fmtLong(left)} (${COMP_INFO.deadlineLabel}).` : 'The competition is closed.'} ${revealedNow() ? '<span class="tag ok">Revealed</span>' : '<span class="tag">Hidden from players</span>'}`;
+  $('ansWrap').classList.toggle('hidden', !ANSWER);
+  if (!selId || !all.find(r=>r.id===selId)) selId = ranked.length ? ranked[0].id : null;
+  $('lb').innerHTML = ranked.length ? `<table class="lb"><thead><tr><th>#</th><th>Player</th><th>Cost</th><th></th></tr></thead><tbody>${
+    ranked.map((r,k)=>`<tr data-id="${esc(r.id)}" class="${r.id===selId?'sel':''}"><td class="rank">${k+1}</td><td><span class="swatch" style="background:${TEAM_COLORS[k%TEAM_COLORS.length]}"></span>${esc(r.team)}${dup.get(normName(r.team))>1?' <span class="tag bad">Same name ×'+dup.get(normName(r.team))+'</span>':''}</td><td>${money(r.cost)}</td><td>${statusTag(r)} ${statusPill(r)}</td></tr>`).join('')}</tbody></table>
+    <div class="note" style="margin-top:6px">Tap a player to show their network. <b>Timer</b> = submitted automatically at 0:00. <b>Autosave</b> = the page was closed at 0:00, so their last autosave counts. <b>Same name</b> = possible second attempt from another device; check before awarding prizes.</div>` : 'No finished attempts yet.';
+  $('lb').querySelectorAll('tr[data-id]').forEach(tr => tr.onclick = () => { selId=tr.dataset.id; renderBoard(); });
+  $('liveCard').classList.toggle('hidden', !live.length);
+  $('live').innerHTML = live.map(e=>`<div class="row" style="justify-content:space-between;padding:4px 0;border-bottom:1px solid #eef2f6;cursor:pointer" data-id="${esc(e.id)}"><span><b>${esc(e.team)}</b>${dup.get(normName(e.team))>1?' <span class="tag bad">Same name</span>':''}</span><span class="note">${fmtTime(e.startedAt+COMP_MS-Date.now())} left · ${e.connected} of ${NT} · ${money(e.cost)}</span></div>`).join('');
+  $('live').querySelectorAll('[data-id]').forEach(el => el.onclick = () => { selId=el.dataset.id; renderBoard(); });
+  let ov='';
+  if ($('bAll').checked) ranked.slice(0,25).forEach((r,k)=>{ if (r.id!==selId) ov+=cableSVG(r.links, TEAM_COLORS[k%TEAM_COLORS.length], 1.8, null, .8); });
+  if ($('bAns').checked && ANSWER) ov+=cableSVG(ANSWER.links,'#1f6fd1',2.6,'3 2.2');
+  const sel=all.find(r=>r.id===selId);
+  BM.overlay.innerHTML=ov;
+  BM.net.innerHTML = sel ? cableSVG(sel.links,'#fff',5.2)+cableSVG(sel.links,'#d2551c',3.4) : '';
+  BM.sites.innerHTML = sitesArt(sel ? new Set(sel.links.map(l=>l[0]).filter(isSite)) : null);
+  const got = new Set(sel ? sel.links.map(l=>l[0]) : []);
+  BM.snax.innerHTML = snacksArt(TREAS, got);
+}
+/* ----- facilitator panel ----- */
+function renderFac(){
+  const f=$('fac'); if (!f) return;
+  if (!window.FB){ f.innerHTML='Facilitator tools appear once Firebase is connected.'; return; }
+  if (!isAdmin()){
+    f.innerHTML = `Sign in to install the competition, watch progress, and reveal results. Only the facilitator account named in your security rules can do this.
+      <button class="btn navy" id="facIn" type="button" style="margin-top:8px;width:100%">Facilitator sign-in (Google)</button>${facMsg?`<div class="banner bad" style="margin-top:8px">${esc(facMsg)}</div>`:''}`;
+    $('facIn').onclick = async () => { facMsg=''; try { await window.FB.adminSignIn(); } catch(e){ facMsg = (e && e.code==='auth/popup-blocked') ? 'Your browser blocked the sign-in window. Allow pop-ups for this site and try again.' : 'Sign-in didn\'t finish' + (e && e.code ? ` (${e.code})` : '') + '.'; renderFac(); } };
+    return;
+  }
+  const rv=revealedNow();
+  f.innerHTML = `<div>Signed in as <b>${esc(boardUser.email||'facilitator')}</b>.</div>
+    <div class="fsec"><b>1. Install the competition</b> <span class="tag ${MAPDEF?'ok':'warn'}">${MAPDEF?'Installed':'Not installed'}</span>
+      <div class="note" style="margin-top:4px">Players can't start until this is done. Choose the private file <code>competition-private.json</code>. Never upload that file to GitHub.</div>
+      <input type="file" id="facFile" accept=".json,application/json" style="margin-top:8px;font-size:13px;max-width:100%"></div>
+    <div class="fsec"><b>2. Reveal results</b> <span class="tag ${rv?'ok':''}">${rv?'Public':'Hidden from players'}</span>
+      <div class="note" style="margin-top:4px">Reveal after the deadline. Everyone with the #board link will then see the ranking, every network, and the cheapest possible network.</div>
+      <button class="btn ${rv?'':'navy'}" id="facReveal" type="button" style="margin-top:8px;width:100%">${rv?'Hide results again':'Reveal results to everyone…'}</button></div>
+    ${facMsg?`<div class="banner bad" style="margin-top:8px">${esc(facMsg)}</div>`:''}
+    <div class="note fsec">Facilitator ID (for the security rules): <code style="user-select:all;word-break:break-all">${esc(boardUser.uid)}</code> <button class="btn" id="facCopy" type="button" style="padding:2px 8px;font-size:12px">Copy</button></div>
+    <button class="btn" id="facOut" type="button" style="margin-top:8px;padding:6px 10px;font-size:13px">Sign out</button>`;
+  $('facFile').onchange = e => installFile(e.target.files[0]);
+  $('facReveal').onclick = () => rv ? setReveal(false) : confirmReveal();
+  $('facOut').onclick = async () => { await window.FB.signOut(); location.reload(); };
+  $('facCopy').onclick = async () => { try { await navigator.clipboard.writeText(boardUser.uid); toast('Facilitator ID copied'); } catch(_){ toast('Select the ID and copy it'); } };
+}
+async function installFile(file){
+  if (!file) return;
+  let j=null;
+  try { j=JSON.parse(await file.text()); if (!j.map || !j.answer || !Array.isArray(j.map.slope)) throw 0; initMapCheck(j.map); }
+  catch(_){ facMsg='That isn\'t the competition file. Choose competition-private.json.'; renderFac(); return; }
+  const go = async () => {
+    try { await window.FB.install(JSON.stringify(j.map), JSON.stringify(j.answer)); toast('Competition installed'); setTimeout(()=>location.reload(), 600); }
+    catch(e){ facMsg = (e && e.code==='permission-denied') ? 'Firebase refused. Paste the facilitator ID below into the security rules, publish them, and try again.' : 'Couldn\'t install' + (e && e.code ? ` (${e.code})` : '') + '.'; renderFac(); }
+  };
+  if (MAPDEF && results.length){
+    modal(`<h2>Replace the installed map?</h2><div class="note" style="font-size:14px">${results.length} player${results.length===1?' has':'s have'} already started on the current map. Replacing it mid-competition would make their networks invalid.</div>
+      <div class="row" style="margin-top:14px"><button class="btn primary" data-close style="flex:1">Cancel</button><button class="btn" id="instGo" style="flex:1">Replace anyway</button></div>`);
+    $('instGo').onclick = () => { closeModal(); go(); };
+  } else go();
+}
+function initMapCheck(M){ const keep=[MAPDEF,SLOPE,COVER,SITES,TREASURES,RUN_SIGNS,DECOR,BUDGET,H,W,N,SITE_IDX,ROOT,TARGETS,NT,GUNS,GUN_D,COST,TREAS,TREAS_AT,OPT,TERRAIN_SVG];
+  try { initMap(M); } finally { [MAPDEF,SLOPE,COVER,SITES,TREASURES,RUN_SIGNS,DECOR,BUDGET,H,W,N,SITE_IDX,ROOT,TARGETS,NT,GUNS,GUN_D,COST,TREAS,TREAS_AT,OPT,TERRAIN_SVG]=keep; } }
+function confirmReveal(){
+  const early = Date.now() < COMP_INFO.deadline;
+  modal(`<h2>Reveal results to everyone?</h2>
+    <div class="note" style="font-size:14px">Anyone with the #board link will see the full ranking, every player's network, and the cheapest possible network.</div>
+    ${early ? `<div class="danger" style="margin-top:12px"><b>The competition is still open.</b> Players who haven't started yet could see the map and the answer before they play.</div>` : ''}
+    <div class="row" style="margin-top:14px;flex-wrap:nowrap"><button class="btn primary" data-close style="flex:1">Cancel</button><button class="btn ${early?'final':'navy'}" id="rvGo" style="flex:1">Reveal${early?' anyway':''}</button></div>`);
+  $('rvGo').onclick = () => { closeModal(); setReveal(true); };
+}
+async function setReveal(on){
+  try { await window.FB.setState({ revealed:on }); facMsg=''; toast(on ? 'Results revealed' : 'Results hidden'); }
+  catch(e){ facMsg = (e && e.code==='permission-denied') ? 'Firebase refused the change. Check the facilitator ID in your security rules.' : 'Couldn\'t change the reveal setting.'; }
+  renderFac();
+}
+function exportCSV(){
+  if (!MAPDEF) return;
+  const all=boardEntries(), ranked=rankRoutes(all.filter(e=>e.status!=='live')), dup=new Map();
+  for (const e of all){ const k=normName(e.team); dup.set(k,(dup.get(k)||0)+1); }
+  const rows=[['rank','player','cost_$K','sites_connected','all_sites_under_budget','snack_credits_$K','squares','how_submitted','started','last_saved','same_name_count','verified']];
+  const how={ final:'final submission', timer:'auto at 0:00', timeout:'last autosave', live:'in progress' };
+  const when = t => t ? new Date(t).toLocaleString() : '';
+  ranked.concat(all.filter(e=>e.status==='live')).forEach((r,k)=>rows.push([r.status==='live'?'':k+1, r.team, r.cost, r.connected, r.connected===NT && r.cost<=BUDGET ? 'yes':'no', r.credits, r.squares, how[r.status], when(r.startedAt), when(r.t), dup.get(normName(r.team)), r.ok?'yes':'CHECK']));
+  // Neutralise spreadsheet formulas: a name like =HYPERLINK(...) must open as plain text in Excel or Sheets.
+  const cell = v => { let s=String(v).replace(/[\r\n\t]+/g,' '); if (/^[=+\-@\t\r]/.test(s) && typeof v!=='number') s="'"+s; return /[",]/.test(s) ? '"'+s.replace(/"/g,'""')+'"' : s; };
+  const csv=rows.map(r=>r.map(cell).join(',')).join('\n');
+  const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'})); a.download=`wire-the-mountain-${String(window.EVENT_CODE||'competition')}.csv`; document.body.appendChild(a); a.click(); a.remove();
+}
+
+/* ===================== CLOCK ===================== */
+const warned=new Set();
+setInterval(() => {
+  const t=$('timer');
+  if (view==='play' && P && MODE==='comp' && comp && !comp.final){
+    const left=timeLeft(); t.classList.remove('hidden'); t.textContent=fmtTime(left); t.classList.toggle('low', left<=5*60000);
+    for (const m of [10,5,1]) if (left<=m*60000 && left>(m*60000-5000) && !warned.has(m)){ warned.add(m); toast(`${m} minute${m>1?'s':''} left! Your network submits automatically at 0:00.`,'fun'); }
+    if (left<=0) finalSubmit(true);
+  } else t.classList.add('hidden');
+  if (view==='board' && BM && Date.now()-lastBoardTick>15000){ lastBoardTick=Date.now(); renderBoard(); }
+}, 250);
+
+/* ===================== BOOT ===================== */
+let view = location.hash==='#board' ? 'board' : 'play';
+window.addEventListener('hashchange', () => location.reload());
+async function boot(){
+  if (view==='board'){ MODE='comp'; bootBoard(); return; }
+  team = load('wtmp.team') || '';
+  comp = load('wtmp.comp');
+  if (comp && comp.startedAt){ enterComp(); return; }
+  MODE='practice'; initMap(PRACTICE);
+  if (load('wtmp.tutDone') && team) startPlayer(); else renderTut();
+  // If this sign-in already has an attempt on the server (e.g. site data partly cleared), resume it.
+  const FB=await fbWait(); if (!FB) return;
+  try { await FB.ready; const m=await FB.getMine(); if (m && m.startedAt){ store('wtmp.team', m.team); store('wtmp.comp', { startedAt:m.startedAt, endsAt:m.startedAt+COMP_MS, team:m.team }); location.reload(); } }
+  catch(e){ console.warn('attempt check', e); }
+}
+boot();
+</script>
+</body>
+</html>
